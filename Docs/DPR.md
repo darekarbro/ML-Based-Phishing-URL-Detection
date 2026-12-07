@@ -273,7 +273,7 @@ timestamp,url,probability,url_length,hostname_length,count.,count-digits,count-,
 ## 7. Multi-Interface Architecture
 
 ### 7.1 Web User Interface (React)
-- Modern, responsive design
+- Responsive layout
 - Real-time analysis results
 - Dark/Light theme toggle
 - Mode selector (Fast/Detailed)
@@ -285,7 +285,7 @@ timestamp,url,probability,url_length,hostname_length,count.,count-digits,count-,
 - Service worker background processing
 - In-browser URL detection
 - Visual threat indicators
-- Seamless API integration
+- Sends URLs to the API for classification
 
 ### 7.3 Command-Line Interface
 ```bash
@@ -334,7 +334,7 @@ python predict.py "https://example.com" --mode detailed
 ## 10. Monitoring & Maintenance
 
 ### 10.1 Business Intelligence
-- Power BI dashboard ingests CSV logs in real-time
+- Power BI dashboard ingests CSV logs in real time
 - Tracks: daily phishing detections, accuracy metrics, trends
 - Alerts on anomalies in detection rate
 

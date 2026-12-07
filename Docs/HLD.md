@@ -1,7 +1,7 @@
 # High-Level Design (HLD): Phishing URL Detection
 
 ## 1. Design Overview
-The Phishing URL Detection system is a comprehensive, multi-interface platform designed for real-time URL classification. It separates the concerns of model training (research phase), inference (API service), and user-facing applications (Web UI and Browser Extension).
+Researchers train the phishing classifier in a notebook. The web UI and browser extension call the inference API to classify URLs in real time.
 
 ## 2. System Components & Responsibilities
 

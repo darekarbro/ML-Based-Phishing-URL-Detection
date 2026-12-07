@@ -14,7 +14,7 @@ This project implements an ML-based system for detecting phishing URLs. It extra
 
 ## Problem Statement
 
-Phishing attacks pose a significant cybersecurity threat. This project provides an automated method to classify URLs and detect potential phishing attempts by analyzing structural and behavioral characteristics.
+The challenge is to flag possible phishing attempts automatically using clues in the URL itself, such as its length, domain, and path.
 
 ---
 
