@@ -1,6 +1,6 @@
 # System Architecture: Phishing URL Detection
 
-This document provides a comprehensive view of the Phishing URL Detection system architecture covering the inference pipeline, deployment options, and data flow.
+The diagrams below show how a URL moves through the inference pipeline. The deployment section lists options for running the system.
 
 ## 1. System Architecture Overview
 
@@ -63,7 +63,7 @@ graph TB
 * **Key Features**:
   - **extract_features(url)**: Synchronous single-URL feature extraction
   - **extract_features_parallel(urls)**: Batch processing with ProcessPoolExecutor
-  - **Parallel Processing**: Leverages all available CPU cores for speed
+  - **Parallel Processing**: Uses all available CPU cores for speed
   - **Feature Categories**: Structural (7), Domain (4), Path/Behavior (5), Security Tricks (3), Intent (1)
 * **Performance**: Processes 450k URLs in minutes using parallel workers
 
@@ -110,7 +110,7 @@ graph TB
   - Interactive result cards with feature visualization
   - Recharts for data visualization
   - CORS requests to FastAPI backend
-  - Responsive design with modern animations
+  - Responsive design with animations
 
 #### 2.5.2 Browser Extension (`phishing-extension/`)
 * **Technology**: Chrome/Firefox Extension (Manifest V3)
@@ -124,7 +124,7 @@ graph TB
 ### 2.6 Data Persistence & Analytics Layer
 * **Logging**: CSV-based prediction log (`predictions_log.csv`)
   - Stores: timestamp, URL, probability, all 20 extracted features
-  - Updated in real-time with each prediction
+  - Updates with each prediction
 * **Downstream**: Direct Power BI integration for:
   - Live phishing trend monitoring
   - Historical analysis
@@ -198,4 +198,4 @@ cd frontend && npm run dev
 - **Batch Feature Extraction**: ~450k URLs in ~5-10 minutes (CPU-dependent)
 - **Concurrent Requests**: FastAPI handles multiple simultaneous predictions
 - **Memory**: ~200MB for model + feature extraction
-- **CPU**: Utilizes all available cores for parallel processing
+- **CPU**: Uses all available cores for parallel processing

@@ -7,11 +7,11 @@
 **Project Name:** Phishing URL Detection Using Machine Learning  
 **Type:** Machine Learning Classification Project  
 **Domain:** Cybersecurity  
-**Objective:** Classify URLs as legitimate or malicious (phishing) in real-time
+**Objective:** Classify URLs as legitimate or malicious (phishing) in real time
 
 ### Key Metrics
 - **Training Dataset:** ~450,000 URLs (balanced legitimate and malicious)
-- **Features Extracted:** 20 highly-engineered features per URL
+- **Features Extracted:** 20 engineered features per URL
 - **Model Type:** Random Forest (Ensemble Voting) — Best performer
 - **Inference Response Time:** <50ms per URL
 - **Deployment:** FastAPI REST API with browser extension & React web UI
@@ -24,7 +24,7 @@
 - Phishing attacks are one of the most common cyber threats
 - Users need real-time detection before clicking suspicious links
 - Manual inspection is time-consuming and scales poorly
-- A reliable ML-based URL classifier can significantly mitigate risks
+- A reliable classifier can warn users about suspicious links before they click.
 
 ### Solution Strategy
 - Engineer 20 distinct structural, domain, and behavioral features from raw URLs
@@ -87,7 +87,7 @@ The system extracts 20 carefully-designed features across 5 categories:
 - **F1-Score** - Harmonic mean of Precision and Recall
 
 ### Performance Strategy
-- Parallel feature extraction using ProcessPoolExecutor (leverages all CPU cores)
+- Parallel feature extraction using ProcessPoolExecutor (uses all CPU cores)
 - **RandomizedSearchCV for hyperparameter optimization** on the best performing model (Random Forest)
 - Feature importance analysis to understand model decisions
 - CSV logging for direct Power BI integration
@@ -127,7 +127,7 @@ The selection of Random Forest as our primary model is backed by empirical testi
 - **Training_Pipeline.ipynb** - Jupyter notebook for training and model selection
 
 ### Frontend Applications
-- **React Web UI** (`frontend/`) - Modern Vite-based interface with:
+- **React Web UI** (`frontend/`) - Vite-based interface with:
   - Framer Motion animations
   - Dark/Light theme toggle
   - Real-time detection mode selector
