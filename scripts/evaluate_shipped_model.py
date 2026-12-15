@@ -1,5 +1,6 @@
 """Re-evaluate the shipped artifacts on the notebook split without retraining."""
 
+import argparse
 import csv
 from pathlib import Path
 
@@ -18,10 +19,14 @@ from feature_extraction import extract_features
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dataset", type=Path, default=Path(__file__).resolve().parents[1] / "urldata.csv")
+    args = parser.parse_args()
     if model is None:
-        raise SystemExit("The shipped model and scaler are required. Run git lfs pull.")
-    dataset = Path(__file__).resolve().parents[1] / "urldata.csv"
-    with dataset.open(encoding="utf-8", newline="") as raw_data:
+        parser.exit(1, "The expected model and scaler are required. See Docs/Release.md.\n")
+    if not args.dataset.is_file():
+        parser.exit(1, "Provide a local URL corpus with --dataset. See Docs/Model.md.\n")
+    with args.dataset.open(encoding="utf-8", newline="") as raw_data:
         rows = list(csv.DictReader(raw_data))
     targets = [int(row["result"]) for row in rows]
     _, held_out, _, expected = train_test_split(

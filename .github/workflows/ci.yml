@@ -27,6 +27,7 @@ jobs:
       - run: python -m pip check
       - run: python -m ruff check API.py feature_extraction.py predict.py evaluate.py scripts tests
       - run: python -m pytest
+      - run: python -m scripts.verify_source_archive
 
   web:
     name: Frontend and extensions

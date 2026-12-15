@@ -6,7 +6,7 @@ The web dashboard sends the entered string to its configured FastAPI service. Th
 
 By default the revised API writes no prediction CSV. If a local operator enables `PHISHGUARD_LOG_FEATURES`, the file records timestamp, score, and features. The legacy URL column remains blank for Power BI imports. An existing file may contain earlier raw URL rows. Review access and retention before reusing the export. The CSV writer is intended for a single API process.
 
-These CSV defaults apply to deployments running this source. The public Hugging Face service is deployed separately. Verify the deployed revision and its logging and retention settings before treating the source defaults as applicable to the public service.
+These CSV defaults apply to deployments running this source. On December 15, 2026, the [public Hugging Face Space source](https://huggingface.co/spaces/Omd1809/phishing-detector-api/blob/4e71b5ecd1e5edf1df50e5fa826ce4a068b25594/API.py) still passed raw submitted URLs to its CSV writer. The live service answered a synthetic prediction, and `GET /health` returned 404. The serving revision and retention policy still need operator verification.
 
 The API loads Joblib artifacts from the local repository's model directory and does not accept artifact uploads. Before deserialization, it checks each file against the SHA-256 digests pinned in [API.py](../API.py). A missing file, an unresolved LFS pointer or a mismatched digest keeps the model unavailable. Joblib deserialization can execute code. Use a trusted checkout and review changes to the digests alongside the corresponding Git LFS objects.
 
