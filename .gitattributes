@@ -1,1 +1,9 @@
 models/*.pkl filter=lfs diff=lfs merge=lfs -text
+
+# Release archives contain source. The Git checkout keeps its existing research files.
+*.csv export-ignore
+*.pkl export-ignore
+*.zip export-ignore
+/Imgs/phishr-demo.gif export-ignore
+/Imgs/phishr-demo3.gif export-ignore
+/Imgs/phising.gif export-ignore

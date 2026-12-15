@@ -14,10 +14,10 @@ The [notebook](../Training_Pipeline.ipynb) reads `result` when present, extracts
 
 ## Reevaluate the shipped artifacts
 
-Install the backend requirements and fetch the model assets with Git LFS. From the repository root, run the following command. It rebuilds features for the deterministic holdout from the raw CSV and uses the shipped scaler and classifier. It prints aggregate results and leaves the artifacts in place.
+Install the backend requirements and obtain the exact model artifacts and an authorized local copy of the corpus. The source release archives omit both. The command below rebuilds features for the deterministic holdout, uses the shipped scaler and classifier, and prints aggregate results.
 
 ```sh
-python -m scripts.evaluate_shipped_model
+python -m scripts.evaluate_shipped_model --dataset /path/to/local/urldata.csv
 ```
 
 The December 15, 2026 audit on Python 3.13.6 evaluated 90,036 rows, including one malformed entry handled with the notebook's fallback. The matrix uses actual rows and predicted columns in benign, malicious order.
@@ -56,4 +56,5 @@ Before releasing new artifacts, evaluate on a separate domain-grouped or time-se
 - The repository includes [GPL-2.0](../LICENSE). Existing source, requirements, and build outputs retain their established license files.
 - Siddharth Kumar's [Malicious And Benign URLs](https://www.kaggle.com/datasets/siddharthkumar25/malicious-and-benign-urls) is a likely corpus source based on matching filename and counts. Its [Kaggle metadata](https://www.kaggle.com/api/v1/datasets/view/siddharthkumar25/malicious-and-benign-urls) identifies the dataset license as **Unknown**. The original revision and redistribution permission still need a provenance record from the maintainer. A license on a related notebook does not establish corpus rights.
 - The [Firefox Add-ons listing](https://addons.mozilla.org/addon/phishing-url-detector/) identifies the signed 1.1 listing as **MPL-2.0**. The source directories have the repository GPL-2.0 license file above them. The maintainer should verify which terms apply to the published archive and the source before a new distribution.
+- The model and scaler checksums verify their bytes. The training corpus provenance and model redistribution terms still need maintainer verification. Neither artifact is an upload candidate.
 - Major dependency license families include BSD-style terms for scikit-learn, NumPy, pandas, and Joblib, MIT for FastAPI, React, and Vite, and Apache-2.0 for XGBoost and Requests. When preparing distributions, inventory exact package versions and their bundled notices, including the Public Suffix List data licensed under MPL-2.0. [Public Suffix List](https://publicsuffix.org/list/)

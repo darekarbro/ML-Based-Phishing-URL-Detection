@@ -2,12 +2,17 @@
 
 ## Unreleased
 
+### v1.0.0-rc.1 candidate
+
+The GitHub prerelease remains in preparation. See the [release guide](Docs/Release.md) for the publication criteria.
+
 ### Added
 
 - Contributor, security, privacy, model evaluation, and release documentation.
 - GitHub issue forms, a pull request checklist, and continuous integration.
 - A model readiness endpoint at `GET /health`.
 - An opt-in automatic scanning control for locally built extensions.
+- A model card, evaluation report, and installation and upgrade guide.
 
 ### Changed
 
@@ -17,6 +22,7 @@
 - Extension caches match the exact URL within the current tab, and errors can be retried.
 - Model loading verifies the expected SHA-256 digests before deserialization. See [replacement instructions](Docs/Model.md#retraining) for intentionally retrained models.
 - The Firefox source declares browsing activity for URL transmission. The published build is unchanged.
+- Generated source archives exclude the dataset, Joblib artifacts and historical extension ZIPs. The evaluator accepts an explicitly supplied local corpus.
 
 ### Fixed
 

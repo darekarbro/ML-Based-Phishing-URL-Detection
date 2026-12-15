@@ -17,7 +17,7 @@ PhishGuard scores links for phishing risk using measurable properties of the URL
 - **Firefox and Chrome extension source** with toolbar scans and optional automatic warnings on loaded pages. Mozilla hosts the official Firefox add-on. Chrome installation uses the unpacked source.
 - **Training and evaluation** with a Jupyter notebook, shipped Random Forest and scaler in Git LFS, and a script to reevaluate the artifacts.
 
-The score is advisory. Legitimate URLs can score high, phishing URLs can score low, and the model can miss threats contained in page content. Use synthetic examples with the hosted service, since submitted URLs can contain private information. [Privacy and deployment](Docs/Privacy.md)
+The score is advisory. Legitimate URLs can score high, phishing URLs can score low, and the model can miss threats contained in page content. Use synthetic URLs with the hosted dashboard and extensions. The public API source writes submitted URLs to a CSV, and hosted retention has yet to be verified. [Privacy and deployment](Docs/Privacy.md)
 
 ## Architecture and stack
 
@@ -131,4 +131,4 @@ The GitHub maintainer is [@darekarbro](https://github.com/darekarbro). See [the 
 
 ## License and acknowledgements
 
-The repository contains the [GNU General Public License v2.0](LICENSE). The published Firefox listing declares MPL-2.0. The likely source of the bundled URL corpus is Siddharth Kumar's [Malicious And Benign URLs](https://www.kaggle.com/datasets/siddharthkumar25/malicious-and-benign-urls), whose public metadata lists its license as unknown. See [Licensing and provenance](Docs/Model.md#licensing-and-provenance) before redistributing the corpus or extension archives. Thanks to the maintainers of scikit-learn, the Public Suffix List, FastAPI, React, and the other upstream dependencies.
+The repository contains the [GNU General Public License v2.0](LICENSE). The published Firefox listing declares MPL-2.0. The likely source of the research corpus is Siddharth Kumar's [Malicious And Benign URLs](https://www.kaggle.com/datasets/siddharthkumar25/malicious-and-benign-urls), whose public metadata lists its license as unknown. The release archive policy excludes the corpus, model binaries and historical browser packages. See [Licensing and provenance](Docs/Model.md#licensing-and-provenance) before redistributing these files. Thanks to the maintainers of scikit-learn, the Public Suffix List, FastAPI, React, and the other upstream dependencies.
