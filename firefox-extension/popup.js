@@ -157,8 +157,10 @@ const detailedButton = document.getElementById('detailedScanBtn');
 
 async function currentTabRequest(action, mode) {
     const [tab] = await browserAPI.tabs.query({ active: true, currentWindow: true });
-    if (!tab?.id) return { ok: false, unsupported: true };
-    return browserAPI.runtime.sendMessage({ action, tabId: tab.id, mode });
+    const target = scanTarget(tab?.url);
+    if (tab?.id == null || !target) return { ok: false, unsupported: true };
+    const fingerprint = await scanFingerprint(target.href);
+    return browserAPI.runtime.sendMessage({ action, tabId: tab.id, mode, fingerprint });
 }
 
 async function performScan(mode) {

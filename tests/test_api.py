@@ -1,5 +1,7 @@
 import csv
+import json
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -16,6 +18,8 @@ client = TestClient(API.app)
     "https://example.com:443",
     "http://[2001:db8::1]/",
     "https://bücher.example/",
+    "example.com:8080/path",
+    "https://example.com./",
 ])
 def test_supported_urls(url):
     result = client.post("/predict", json={"url": url, "mode": "detailed"})
@@ -28,9 +32,19 @@ def test_supported_urls(url):
 
 @pytest.mark.parametrize("url", ["", "   ", "example .com", "https://", "mailto:demo@example.com",
                                   "ftp://example.com", "https://example.com:bad", "https://[::1",
+                                  "https://example.com..", "https://192.0.2.999/",
+                                  "https://example.com:", "https://example.com/\ud800",
                                   "https://example.com/" + "a" * 8192])
 def test_invalid_urls(url):
-    assert client.post("/predict", json={"url": url}).status_code == 400
+    response = client.post("/predict", content=json.dumps({"url": url}), headers={"Content-Type": "application/json"})
+    assert response.status_code == 400
+
+
+def test_detailed_client_fixture_matches_served_model():
+    fixture = json.loads(Path(__file__).with_name("example-features.json").read_text())
+    body = client.post("/predict", json={"url": "https://example.com/", "mode": "detailed"}).json()
+    assert body["features"] == fixture
+    assert body["probability"] == 29.29
 
 
 def test_prediction_modes_and_readiness():
@@ -69,6 +83,14 @@ def test_missing_models(monkeypatch):
     monkeypatch.setattr(API, "model", None)
     assert client.get("/health").status_code == 503
     assert client.post("/predict", json={"url": "https://example.com"}).status_code == 503
+
+
+def test_unverified_artifacts_never_reach_joblib(tmp_path, monkeypatch):
+    monkeypatch.setattr(API, "ROOT", tmp_path)
+    (tmp_path / "models").mkdir()
+    (tmp_path / "models" / "best_model.pkl").write_bytes(b"unexpected model")
+    monkeypatch.setattr(API.joblib, "load", lambda _: pytest.fail("Unverified model was loaded"))
+    assert API.load_artifacts() == (None, None, None)
 
 
 def test_internal_errors_are_generic(monkeypatch):

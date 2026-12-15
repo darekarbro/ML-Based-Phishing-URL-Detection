@@ -15,12 +15,20 @@ export default function App() {
   const [error, setError] = useState(null);
   const [mode, setMode] = useState('detailed');
   const [theme, setTheme] = useState(() => {
-    return localStorage.getItem('theme') || 'dark';
+    try {
+      return localStorage.getItem('theme') === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
   });
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('theme', theme);
+    try {
+      localStorage.setItem('theme', theme);
+    } catch {
+      // The current tab can still switch themes when the browser blocks storage.
+    }
   }, [theme]);
 
   const toggleTheme = () => {
@@ -84,7 +92,7 @@ export default function App() {
         </header>
 
         {/* Mode Selector */}
-        <ModeSelector mode={mode} setMode={setMode} />
+        <ModeSelector mode={mode} setMode={setMode} disabled={isLoading} />
 
         {/* Input Region */}
         <SearchBar onSearch={handleSearch} isLoading={isLoading} />

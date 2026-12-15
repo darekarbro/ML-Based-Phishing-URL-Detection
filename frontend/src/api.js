@@ -1,3 +1,5 @@
+import { hasCompleteFeatures } from './features.js';
+
 const API_URL = (import.meta.env?.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
 
 /**
@@ -13,6 +15,7 @@ export async function analyzeUrl(url, mode = 'detailed') {
     body: JSON.stringify({ url, mode }),
     signal: AbortSignal.timeout(20000),
     redirect: 'error',
+    credentials: 'omit',
   });
 
   if (!response.ok) {
@@ -25,12 +28,8 @@ export async function analyzeUrl(url, mode = 'detailed') {
     throw new Error('The prediction API returned an invalid score.');
   }
   if (mode === 'fast') return { ...result, features: null };
-  if (mode === 'detailed') {
-    const { features } = result;
-    if (!features || typeof features !== 'object' || Array.isArray(features)
-      || Object.keys(features).length === 0 || !Object.values(features).every(Number.isSafeInteger)) {
-      throw new Error('The prediction API returned invalid feature values.');
-    }
+  if (mode === 'detailed' && !hasCompleteFeatures(result.features)) {
+    throw new Error('The prediction API returned invalid feature values.');
   }
   return result;
 }

@@ -1,14 +1,19 @@
 import json
 import sys
+from pathlib import Path
 
 import pytest
 import requests
 
 import predict
 
+FEATURES = json.loads(Path(__file__).with_name("example-features.json").read_text())
+
 
 @pytest.mark.parametrize(("status", "body", "expected", "output"), [
-    (200, {"probability": 20, "message": "Advisory", "features": {"path_depth": 1}}, 0, "path_depth"),
+    (200, {"probability": 20, "message": "Advisory", "features": FEATURES}, 0, "path_depth"),
+    (200, {"probability": 20, "message": "Advisory", "features": {"path_depth": 1}}, 1, "invalid response"),
+    (200, {"probability": 20, "message": "Advisory", "features": {**FEATURES, "count.": -1}}, 1, "invalid response"),
     (200, {"probability": 20, "message": "Advisory", "features": []}, 1, "invalid response"),
     (200, {"probability": 20, "message": "Advisory", "features": {"path_depth": {}}}, 1, "invalid response"),
     (200, {"probability": True, "message": "Advisory", "features": {"path_depth": 1}}, 1, "invalid response"),

@@ -1,6 +1,13 @@
 const browserAPI = globalThis.browser ?? globalThis.chrome;
 const SCAN_ORIGINS = ['http://*/*', 'https://*/*'];
 const PREDICTION_ENDPOINT = 'https://omd1809-phishing-detector-api.hf.space/predict';
+// Extensions are installed from separate directories. Both use the API fixture in tests.
+const FEATURE_NAMES = [
+    'url_length', 'hostname_length', 'count.', 'count-digits', 'count-', 'count@', 'count%',
+    'subdomain_count', 'suspicious_tld', 'use_of_ip', 'has_https',
+    'path_length', 'fd_length', 'path_depth', 'query_param_count', 'tld_in_path',
+    'double_extension', 'has_fragment', 'short_url', 'phish_keyword',
+];
 
 function scanTarget(value) {
     if (!value || value.length > 8192) return null;
@@ -34,7 +41,8 @@ async function fetchPrediction(url, mode) {
     }
     const features = mode === 'detailed' ? data.features : null;
     if (mode === 'detailed' && (!features || typeof features !== 'object' || Array.isArray(features)
-        || Object.keys(features).length === 0 || !Object.values(features).every(Number.isSafeInteger))) {
+        || Object.keys(features).length !== FEATURE_NAMES.length
+        || !FEATURE_NAMES.every(name => Number.isSafeInteger(features[name]) && features[name] >= 0))) {
         throw new Error('Invalid prediction features');
     }
     return {

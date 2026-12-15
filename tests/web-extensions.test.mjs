@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import { analyzeUrl } from '../frontend/src/api.js';
 
 const fixtures = (name) => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
+const features = JSON.parse(fixtures('tests/example-features.json'));
 
 test('web client sends the requested mode and rejects invalid API responses', async (t) => {
     t.mock.method(globalThis, 'fetch', async (url, options) => {
@@ -21,8 +22,12 @@ test('web client sends the requested mode and rejects invalid API responses', as
     await assert.rejects(analyzeUrl('https://example.com'), /invalid score/);
     fetch.mock.mockImplementation(async () => Response.json({ probability: 42, features: { url_length: { value: 20 } } }));
     await assert.rejects(analyzeUrl('https://example.com'), /invalid feature values/);
-    fetch.mock.mockImplementation(async () => Response.json({ probability: 42, features: { url_length: 20 } }));
-    assert.deepEqual((await analyzeUrl('https://example.com')).features, { url_length: 20 });
+    for (const invalid of [{ url_length: 20 }, { ...features, 'count.': -1 }, { ...features, unknown: 2 }]) {
+        fetch.mock.mockImplementation(async () => Response.json({ probability: 42, features: invalid }));
+        await assert.rejects(analyzeUrl('https://example.com/'), /invalid feature values/);
+    }
+    fetch.mock.mockImplementation(async () => Response.json({ probability: 42, features }));
+    assert.deepEqual((await analyzeUrl('https://example.com/')).features, features);
 });
 
 function extension(folder) {
@@ -31,7 +36,7 @@ function extension(folder) {
     let granted = false;
     const session = {};
     const callbacks = {};
-    const fetch = mock.fn(async () => Response.json({ probability: 20, features: { path_depth: 1 } }));
+    const fetch = mock.fn(async () => Response.json({ probability: 20, features }));
     const inject = mock.fn(async () => {});
     const setBadgeText = mock.fn(async () => {});
     const api = {
@@ -68,11 +73,15 @@ function extension(folder) {
     return {
         fetch, session, inject, setBadgeText, url: (value) => { url = value; },
         enabled: () => { automaticScanning = granted = true; },
+        revoke: () => { granted = false; },
         tabUpdated: (changeInfo = { status: 'complete' }) => callbacks.updated(1, changeInfo, { url, status: 'complete' }),
         direct: (code) => vm.runInContext(code, context),
-        message: (body, sender = popup) => new Promise((resolve) => {
-            callbacks.message({ tabId: 1, ...body }, sender, resolve);
-        }),
+        message: async (body, sender = popup) => {
+            const fingerprint = await context.scanFingerprint(url);
+            return new Promise((resolve) => {
+                callbacks.message({ tabId: 1, fingerprint, ...body }, sender, resolve);
+            });
+        },
     };
 }
 
@@ -82,6 +91,10 @@ for (const folder of ['firefox-extension', 'phishing-extension']) {
         assert.equal(manifest.manifest_version, 3);
         assert.deepEqual(manifest.permissions, ['activeTab', 'storage', 'scripting']);
         assert.deepEqual(manifest.optional_host_permissions, ['http://*/*', 'https://*/*']);
+        if (folder === 'firefox-extension') {
+            assert.deepEqual(manifest.browser_specific_settings.gecko.data_collection_permissions.required,
+                ['browsingActivity']);
+        }
         for (const file of [...Object.values(manifest.icons), manifest.action.default_popup,
             ...(manifest.background.scripts ?? [manifest.background.service_worker])]) {
             assert.ok(fixtures(folder + '/' + file).length > 0);
@@ -103,12 +116,61 @@ for (const folder of ['firefox-extension', 'phishing-extension']) {
         assert.equal((await ext.message({ action: 'manualScan', mode: 'fast' })).ok, false);
         ext.fetch.mock.mockImplementationOnce(async () => Response.json({ probability: 20, features: [] }));
         assert.equal((await ext.message({ action: 'manualScan', mode: 'detailed' })).ok, false);
-        assert.equal((await ext.message({ action: 'manualScan', mode: 'detailed' })).result.data.features.path_depth, 1);
+        assert.deepEqual((await ext.message({ action: 'manualScan', mode: 'detailed' })).result.data.features, features);
         ext.url('about:blank');
         assert.equal((await ext.message({ action: 'manualScan', mode: 'fast' })).unsupported, true);
         ext.url('https://demo:placeholder@example.test/');
         assert.equal((await ext.message({ action: 'manualScan', mode: 'fast' })).unsupported, true);
         assert.equal(ext.fetch.mock.callCount(), 4);
+    });
+
+    test(folder + ' clears a stale score after a failed rescan and retries on the next load', async () => {
+        const ext = extension(folder);
+        ext.enabled();
+        await ext.tabUpdated();
+        assert.equal((await ext.message({ action: 'cachedScan' })).result.data.probability, 20);
+        ext.fetch.mock.mockImplementationOnce(async () => new Response(null, { status: 503 }));
+        assert.equal((await ext.message({ action: 'manualScan', mode: 'detailed' })).ok, false);
+        assert.equal(ext.setBadgeText.mock.calls.at(-1).arguments[0].text, '?');
+        assert.equal((await ext.message({ action: 'cachedScan' })).result, null);
+        await ext.tabUpdated();
+        assert.equal(ext.fetch.mock.callCount(), 3);
+        ext.fetch.mock.mockImplementationOnce(async () => Response.json({ probability: 20, features: { path_depth: 1 } }));
+        assert.equal((await ext.message({ action: 'manualScan', mode: 'detailed' })).ok, false);
+    });
+
+    test(folder + ' discards an automatic result after permission revocation', async () => {
+        const ext = extension(folder);
+        ext.enabled();
+        ext.fetch.mock.mockImplementationOnce(async () => {
+            ext.revoke();
+            return Response.json({ probability: 95 });
+        });
+        await ext.tabUpdated();
+        await ext.tabUpdated();
+        assert.equal(ext.fetch.mock.callCount(), 1);
+        assert.equal(ext.setBadgeText.mock.callCount(), 0);
+        assert.equal(ext.inject.mock.callCount(), 0);
+        assert.equal((await ext.message({ action: 'cachedScan' })).result, null);
+    });
+
+    test(folder + ' removes the previous warning when a fresh scan returns a lower score', async () => {
+        const ext = extension(folder);
+        ext.enabled();
+        ext.fetch.mock.mockImplementationOnce(async () => Response.json({ probability: 95 }));
+        await ext.tabUpdated();
+        assert.equal(ext.inject.mock.calls.at(-1).arguments[0].args[1], true);
+        await ext.message({ action: 'manualScan', mode: 'fast' });
+        assert.equal(ext.inject.mock.calls.at(-1).arguments[0].args[1], false);
+        assert.equal(ext.setBadgeText.mock.calls.at(-1).arguments[0].text, '✓');
+    });
+
+    test(folder + ' never submits a new destination for an earlier popup click', async () => {
+        const ext = extension(folder);
+        const fingerprint = await ext.direct('scanFingerprint("https://example.test/start")');
+        ext.url('https://example.test/changed');
+        assert.equal((await ext.message({ action: 'manualScan', mode: 'fast', fingerprint })).ok, false);
+        assert.equal(ext.fetch.mock.callCount(), 0);
     });
 
     test(folder + ' ignores scan results after the tab navigates', async () => {
@@ -175,7 +237,7 @@ for (const folder of ['firefox-extension', 'phishing-extension']) {
         assert.equal((await ext.message({ action: 'manualScan', mode: 'detailed' })).ok, true);
         pending.resolve(Response.json({ probability: 90 }));
         await automatic;
-        assert.equal(ext.session['1'].data.features.path_depth, 1);
+        assert.deepEqual(ext.session['1'].data.features, features);
         assert.equal(ext.setBadgeText.mock.calls.at(-1).arguments[0].text, '✓');
         assert.equal(ext.inject.mock.callCount(), 0);
     });

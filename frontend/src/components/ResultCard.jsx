@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ShieldCheck, AlertTriangle, XCircle, ChevronDown, Activity, Info } from 'lucide-react';
-import { Radar, RadarChart, PolarGrid, PolarAngleAxis, ResponsiveContainer, Tooltip } from 'recharts';
+import { FEATURE_CATEGORIES } from '../features.js';
 import '../telemetry.css';
 
 function getVerdict(probability) {
@@ -10,59 +10,16 @@ function getVerdict(probability) {
   return { level: 'safe', label: 'Lower Model Score', icon: ShieldCheck, sub: 'Use caution. A low score cannot establish that a site is safe.', color: '#30d158' };
 }
 
-// Map the 20 raw features into 4 intuitive risk dimensions (0-100 scale) for the Radar Chart
-function calculateRiskDimensions(f) {
-  if (!f) return [];
-
-  let structural = 0;
-  if (f['url_length'] > 75) structural += 30;
-  if (f['count.'] > 3) structural += 20;
-  if (f['count-digits'] > 10) structural += 20;
-  if (f['count-'] > 2) structural += 15;
-  if (f['count@'] > 0) structural += 15;
-  structural = Math.min(100, structural);
-
-  let domain = 0;
-  if (f['subdomain_count'] > 2) domain += 40;
-  if (f['suspicious_tld'] === 1) domain += 30;
-  if (f['use_of_ip'] === 1) domain += 50;
-  if (f['has_https'] === 0) domain += 20;
-  domain = Math.min(100, domain);
-
-  let behavioral = 0;
-  if (f['path_length'] > 40) behavioral += 30;
-  if (f['path_depth'] > 3) behavioral += 30;
-  if (f['query_param_count'] > 2) behavioral += 20;
-  if (f['tld_in_path'] === 1) behavioral += 20;
-  behavioral = Math.min(100, behavioral);
-
-  let security = 0;
-  if (f['double_extension'] === 1) security += 30;
-  if (f['has_fragment'] === 1) security += 20;
-  if (f['short_url'] === 1) security += 30;
-  if (f['phish_keyword'] === 1) security += 20;
-  security = Math.min(100, security);
-
-  return [
-    { subject: 'Structural', risk: structural },
-    { subject: 'Domain', risk: domain },
-    { subject: 'Behavioral', risk: behavioral },
-    { subject: 'Security', risk: security },
-  ];
-}
-
-const FEATURE_CATEGORIES = {
-  'Structural Anomalies': ['url_length', 'hostname_length', 'count.', 'count-digits', 'count-', 'count@', 'count%'],
-  'Domain Trust': ['subdomain_count', 'suspicious_tld', 'use_of_ip', 'has_https'],
-  'Path & Behavior': ['path_length', 'fd_length', 'path_depth', 'query_param_count', 'tld_in_path'],
-  'Security Flags': ['double_extension', 'has_fragment', 'short_url', 'phish_keyword']
-};
+// Fast scans and the initial page do not need the charting library.
+const RiskChart = lazy(() => import('./RiskChart.jsx').catch(() => ({
+  default: () => <p>Chart unavailable. The extracted values are listed below.</p>,
+})));
 
 const SUSPICIOUS_FLAGS = ['use_of_ip', 'suspicious_tld', 'short_url', 'phish_keyword', 'double_extension', 'tld_in_path', 'has_fragment'];
 
 const FEATURE_GLOSSARY = {
   'url_length': 'Total character length of the entire URL.',
-  'hostname_length': 'Length of the domain name.',
+  'hostname_length': 'Length of the URL authority, including any port and user information.',
   'count.': 'Number of dots (.) in the URL.',
   'count-digits': 'Total number of numeric digits in the URL.',
   'count-': 'Number of hyphens. Often used by attackers to mimic legitimate domains.',
@@ -70,12 +27,12 @@ const FEATURE_GLOSSARY = {
   'count%': 'Number of % symbols, indicating URL encoding.',
   'subdomain_count': 'Number of subdomains. Phishers use long subdomains to trick users.',
   'suspicious_tld': 'Flags Top-Level Domains commonly associated with spam (e.g., .xyz, .top).',
-  'use_of_ip': 'Flags if the domain is directly an IP address instead of a standard hostname.',
-  'has_https': 'Checks if the URL uses secure HTTPS encryption.',
-  'path_length': 'Length of the URL path (everything after the domain).',
+  'use_of_ip': 'Flags a dotted IPv4 address in the hostname.',
+  'has_https': 'Checks for the HTTPS scheme. No connection or certificate check is performed.',
+  'path_length': 'Length of the parsed path, excluding the query and fragment.',
   'fd_length': 'Length of the first directory in the path.',
-  'path_depth': 'The number of directories (slashes) in the path.',
-  'query_param_count': 'The number of parameters passed in the URL.',
+  'path_depth': 'Number of nonempty path segments.',
+  'query_param_count': 'Number of distinct query keys with nonempty values.',
   'tld_in_path': 'Flags if a domain extension (like .com) is hiding in the path to trick users.',
   'double_extension': 'Detects suspicious files with double extensions (e.g., .pdf.exe).',
   'has_fragment': 'Checks for # fragment identifiers in the URL.',
@@ -108,7 +65,6 @@ export default function ResultCard({ result, url }) {
   const { probability, features } = result;
   const verdict = getVerdict(probability);
   const Icon = verdict.icon;
-  const radarData = calculateRiskDimensions(features);
 
   return (
     <motion.div 
@@ -144,10 +100,11 @@ export default function ResultCard({ result, url }) {
 
       {features && (
         <div className="telemetry-section">
-          <div
+          <button
+            type="button"
             className="features-toggle"
             onClick={() => setShowFeatures((v) => !v)}
-            role="button"
+            aria-expanded={showFeatures}
           >
             <span className="features-toggle-label">
               <Activity size={18} /> View Diagnostic Telemetry
@@ -156,7 +113,7 @@ export default function ResultCard({ result, url }) {
               className={`features-toggle-icon ${showFeatures ? 'open' : ''}`} 
               size={18} 
             />
-          </div>
+          </button>
 
           <AnimatePresence>
             {showFeatures && (
@@ -176,34 +133,14 @@ export default function ResultCard({ result, url }) {
                       <div className="tooltip-trigger">
                         <Info size={14} strokeWidth={2.5} className="info-icon" />
                         <div className="tooltip-content tooltip-down tooltip-right" style={{ width: '220px' }}>
-                          Aggregates the 20 raw features into 4 intuitive risk dimensions (0-100%). Higher scores indicate stronger phishing signals in that category.
+                          The chart applies fixed rules to selected URL features on a 0–100 scale. The model score is calculated separately.
                         </div>
                       </div>
                     </div>
                     <div className="chart-container">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <RadarChart cx="50%" cy="50%" outerRadius="70%" data={radarData}>
-                          <PolarGrid stroke="var(--chart-grid)" />
-                          <PolarAngleAxis dataKey="subject" tick={{ fill: 'var(--text-secondary)', fontSize: 11, fontWeight: 500 }} />
-                          <Tooltip 
-                            contentStyle={{ 
-                              backgroundColor: 'var(--bg-card)', 
-                              border: '1px solid var(--border-color)', 
-                              borderRadius: '12px',
-                              backdropFilter: 'blur(10px)',
-                              boxShadow: 'var(--shadow-card)'
-                            }}
-                            itemStyle={{ color: verdict.color }}
-                          />
-                          <Radar 
-                            name="Risk Level" 
-                            dataKey="risk" 
-                            stroke={verdict.color} 
-                            fill={verdict.color} 
-                            fillOpacity={0.2} 
-                          />
-                        </RadarChart>
-                      </ResponsiveContainer>
+                      <Suspense fallback={<span role="status">Loading chart…</span>}>
+                        <RiskChart features={features} color={verdict.color} />
+                      </Suspense>
                     </div>
                   </div>
 

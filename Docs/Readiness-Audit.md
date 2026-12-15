@@ -3,6 +3,7 @@
 - Audit date · December 15, 2026
 - Working branch · `open-source-readiness`
 - Audit starting point · local `safe` at `ce1fa47`, which contained the branding and newer extension source at the start of the audit
+- Review base · `main` at `9add497`, including the branding and upstream documentation updates
 
 ## Initial findings
 
@@ -22,17 +23,19 @@
 - Preserved the optional Power BI export, disabled it by default, and left its legacy URL column blank. The existing production frontend API default remains available in the public Vite production configuration. The developer default points to loopback.
 - Reworked extension error handling and made automatic scans an explicit choice. Source builds use temporary active-tab access or optional HTTP(S) host access. Prediction cache entries are tied to the exact URL and tab. A dismissed advisory warning applies to that tab URL, and a result arriving after navigation is discarded.
 - Replaced overconfident UI copy with model-score language and reserved-domain examples. Updated the frontend lockfile and moved to supported ESLint 10.
+- Verified model bytes against the Git LFS digests before loading. Checked detailed results against the complete feature schema across all clients and tightened hostname, port and Unicode validation.
+- Corrected the Firefox source data declaration for URL transmission. Bound popup requests to the selected URL and invalidated stale scores after a failed rescan. Added dashboard keyboard controls, a fallback for disabled storage, and on-demand chart loading.
 
 ## Validation results
 
 | Check | Result |
 | --- | --- |
-| Python | Python 3.13.6, 26 regression tests passed, Ruff passed, and pip dependency consistency check passed. |
+| Python | Python 3.13.6, 36 regression tests passed, Ruff passed, and pip dependency consistency check passed. |
 | API and CLI | A live local Uvicorn check passed for health and Swagger. The documented CLI passed fast, detailed, and invalid-input checks. The backend has no separate build step. |
-| Dashboard | Clean npm install, ESLint, and Vite build passed. Chromium rendered success and validation errors using real responses produced by the local FastAPI implementation. Vite still reports a main JavaScript chunk above 500 kB, about 647 kB minified. |
-| Browser extensions | Thirteen JavaScript tests passed across the frontend client and both extension entry points. Chromium loaded the unpacked Chrome service worker and popup, and Firefox temporarily installed the Firefox source. Mozilla's web-ext linter reported zero warnings and errors. |
+| Dashboard | Clean npm install, ESLint, and Vite build passed. Chromium rendered success and validation errors using responses from the local FastAPI implementation. With synthetic responses, fast and detailed modes, keyboard toggling and theme changes worked with and without storage. The initial JavaScript chunk was about 333 kB minified, with a separate 322 kB chart chunk. |
+| Browser extensions | 21 JavaScript tests passed across the web client and both extension entry points. Chromium exercised the unpacked popup and worker through a detailed scan, simulated outage, cache invalidation and retry. Firefox temporarily installed the source. Mozilla's web-ext linter reported zero warnings and errors. |
 | Dependency and secret scanning | npm and pip audits reported zero known vulnerabilities after remediation. A redacted Gitleaks scan flagged seven credential-shaped matches in the tracked URL corpus. The 41-commit history scan flagged 11 matches, all in raw or extracted dataset CSVs. The scanner establishes a pattern match, and the values remain unverified. |
-| Documentation and CI | Mermaid CLI rendered the architecture block. Relative paths and anchors were checked, and actionlint passed. The GitHub-hosted jobs and default-branch status badge require the workflow to be published and run on GitHub. |
+| Documentation and CI | Mermaid CLI rendered the architecture block. Relative paths and anchors were checked, and actionlint passed. Review [the PR checks](https://github.com/darekarbro/ML-Based-Phishing-URL-Detection/pull/19/checks) for the current commit. The README badge tracks the default branch after integration. |
 | Public services | The Vercel dashboard and Firefox listing responded successfully. The hosted API accepted a synthetic detailed request and the production dashboard's CORS preflight. Its `GET /health` returned 404 during PR review, so it does not expose the candidate API contract. Verify the deployed revision, production retention, and store upgrades before release. |
 
 ## Model evidence
@@ -45,16 +48,16 @@
 | --- | --- |
 | Created, community | `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CHANGELOG.md`, `ROADMAP.md`, `.github/CODEOWNERS`, `.github/pull_request_template.md`, `.github/ISSUE_TEMPLATE/{bug,feature,documentation,config}.yml` |
 | Created, documentation and configuration | `Docs/{Model,Privacy,Release,Readiness-Audit}.md`, `Imgs/dashboard.png`, `.env.example`, `frontend/.env.example`, `pyproject.toml`, `requirements-dev.txt` |
-| Created, execution and verification | `.github/workflows/{ci,dependencies}.yml`, `scripts/{__init__,evaluate_shipped_model}.py`, `tests/{test_api,test_cli}.py`, `tests/web-extensions.test.mjs`, `firefox-extension/scanner.js`, `phishing-extension/scanner.js` |
+| Created, execution and verification | `.github/workflows/{ci,dependencies}.yml`, `scripts/{__init__,evaluate_shipped_model}.py`, `tests/{test_api,test_cli}.py`, `tests/web-extensions.test.mjs`, `tests/example-features.json`, `frontend/src/features.js`, `frontend/src/components/RiskChart.jsx`, `firefox-extension/scanner.js`, `phishing-extension/scanner.js` |
 | Modified, documentation and Python | `README.md`, `frontend/README.md`, `Docs/{Architecture,DPR,HLD,LLD,PROJECT_ANALYSIS}.md`, `.gitignore`, `API.py`, `feature_extraction.py`, `evaluate.py`, `predict.py`, `requirements.txt` |
-| Modified, frontend and extensions | `frontend/{package.json,package-lock.json}`, `frontend/src/{App.jsx,api.js}`, `frontend/src/components/{ResultCard,SearchBar}.jsx`, and each extension's `{background.js,manifest.json,popup.html,popup.js}` |
+| Modified, frontend and extensions | `frontend/{package.json,package-lock.json}`, `frontend/src/{App.jsx,api.js,index.css}`, `frontend/src/components/{ModeSelector,ResultCard,SearchBar}.jsx`, and each extension's `{background.js,manifest.json,popup.html,popup.js}` |
 | Renamed or removed | Moved `frontend/.env` to `frontend/.env.production`. Removed generated `_metadata.json` and `package.json` files from both tracked Vite temporary dependency directories. |
 
 The root license, model binaries, dataset, training notebook, extension versions, and tracked extension ZIPs were preserved. The audit did not create a release or publish a deployment or store update.
 
 ## Readiness and maintainer actions
 
-**Contribution readiness** · The branch is ready for maintainer review, with documented setup, a private disclosure path, and automated checks. Wire the workflow jobs into branch protection after the first successful GitHub run. Review the changes above the default branch because the work includes the branding and extension commits from `safe`.
+**Contribution readiness** · The branch is ready for maintainer review, with documented setup, a private disclosure path, and automated checks. Consider requiring the successful CI jobs in branch protection. If a merge triggers production rollout, verify the hosted backend revision and privacy controls before merging.
 
 **Stable release readiness** · Hold a stable release until the dataset matches are triaged and redistribution terms are recorded. Reconcile the Firefox license metadata with the source and published package. Then rehearse the deployment with explicit CORS origins, request-size limits, rate limits, and a review of historical logs. Run the full browser checklist with real permission grants and an upgrade of the published Firefox build. [Release guide](Release.md) · [Privacy and deployment](Privacy.md)
 

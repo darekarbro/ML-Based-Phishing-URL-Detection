@@ -45,7 +45,11 @@ python -m pip install -r requirements.txt notebook
 python -m notebook Training_Pipeline.ipynb
 ```
 
-Use a fresh workspace without a derived `urldata_extracted.csv` so cached features cannot silently outlive a corpus or extractor change. Run the cells in order. The final cell overwrites both pickles in that checkout. Record the input and output checksums, dependency versions, data split, and threshold. Before releasing new artifacts, evaluate on a separate domain-grouped or time-separated corpus and rerun API regression tests. The [roadmap](../ROADMAP.md) tracks this evaluation work.
+Use a fresh workspace without a derived `urldata_extracted.csv` so cached features cannot silently outlive a corpus or extractor change. Run the cells in order. The final cell overwrites both pickles in that checkout. Record the input and output checksums, dependency versions, data split, and threshold.
+
+The API and evaluation script verify the shipped artifact hashes on startup. For an intentional replacement built from trusted inputs, calculate the new SHA-256 digests with `Get-FileHash models/*.pkl` in PowerShell or `sha256sum models/*.pkl` on Linux. Review the training run and update `ARTIFACT_SHA256` in [API.py](../API.py) with the lowercase digests in the same change as the two LFS files. A mismatch during normal installation should be investigated with `git lfs pull` and a check against the reviewed commit.
+
+Before releasing new artifacts, evaluate on a separate domain-grouped or time-separated corpus and rerun API regression tests. Review the reference score for the synthetic example in [the API tests](../tests/test_api.py) when the model changes. The [roadmap](../ROADMAP.md) tracks this evaluation work.
 
 ## Licensing and provenance
 

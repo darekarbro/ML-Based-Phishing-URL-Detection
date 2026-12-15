@@ -3,6 +3,8 @@ import sys
 
 import requests
 
+from feature_extraction import get_feature_names
+
 API_URL = "http://127.0.0.1:8000/predict"
 
 
@@ -45,8 +47,8 @@ def main():
         ):
             raise ValueError
         if args.mode == "detailed" and (
-            not isinstance(features, dict) or not features
-            or any(not isinstance(value, int) or isinstance(value, bool) for value in features.values())
+            not isinstance(features, dict) or features.keys() != set(get_feature_names())
+            or any(type(value) is not int or value < 0 for value in features.values())
         ):
             raise ValueError
     except (KeyError, TypeError, ValueError):

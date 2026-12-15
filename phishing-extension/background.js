@@ -159,12 +159,11 @@ function updateWarningModal(url, visible) {
         }
     });
 
-    btnContinue.addEventListener('click', () => {
-        (globalThis.browser ?? globalThis.chrome).runtime.sendMessage({ action: 'dismissWarning' }).then(response => {
-            if (response?.ok) {
-                overlay.remove();
-            }
-        }).catch(() => {});
+    btnContinue.addEventListener('click', (event) => {
+        if (!event.isTrusted) return;
+        overlay.remove();
+        // A failed rescan may already have invalidated the session entry.
+        void (globalThis.browser ?? globalThis.chrome).runtime.sendMessage({ action: 'dismissWarning' }).catch(() => {});
     });
 }
 
@@ -207,7 +206,13 @@ async function runScan(tabId, tabUrl, mode, automatic) {
             try {
                 data = await fetchPrediction(url, mode);
             } catch {
-                if (await isCurrent()) await updateBadge(tabId, null);
+                if (await isCurrent()) {
+                    await browserAPI.storage.session.remove(key);
+                    if (await isCurrent()) await updateBadge(tabId, null);
+                    if (previous?.isDanger && previous.fingerprint === fingerprint && await isCurrent()) {
+                        await showTabWarning(tabId, url, false);
+                    }
+                }
                 throw new Error('Prediction unavailable');
             }
             const { [key]: latest } = await browserAPI.storage.session.get(key);
@@ -217,11 +222,15 @@ async function runScan(tabId, tabUrl, mode, automatic) {
             await browserAPI.storage.session.set({ [key]: result });
         }
 
+        if (!await isCurrent()) return null;
         await updateBadge(tabId, result);
         if (automatic && result.isDanger && !result.ignored && await isCurrent()) {
             await showTabWarning(tabId, url, true);
+        } else if (!result.isDanger && previous?.isDanger && previous.fingerprint === fingerprint
+            && await isCurrent()) {
+            await showTabWarning(tabId, url, false);
         }
-        return result;
+        return await isCurrent() ? result : null;
     } finally {
         if (activeScans.get(tabId) === scan) activeScans.delete(tabId);
     }
@@ -266,10 +275,12 @@ async function handleMessage(message, sender) {
     const tab = await browserAPI.tabs.get(message.tabId);
     const target = scanTarget(tab.url);
     if (!target) return { ok: false, unsupported: true };
+    // A navigation between the popup click and this lookup must not submit a different URL.
+    if (message.fingerprint !== await scanFingerprint(target.href)) return { ok: false };
     if (message.action === 'cachedScan') {
         const key = String(tab.id);
         const { [key]: result } = await browserAPI.storage.session.get(key);
-        return { ok: true, result: result?.fingerprint === await scanFingerprint(target.href) ? result : null };
+        return { ok: true, result: result?.fingerprint === message.fingerprint ? result : null };
     }
     if (message.action === 'manualScan' && ['fast', 'detailed'].includes(message.mode)) {
         const result = await runScan(tab.id, tab.url, message.mode, false);

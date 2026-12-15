@@ -1,4 +1,6 @@
 import csv
+import hashlib
+import io
 import logging
 import os
 import re
@@ -33,6 +35,11 @@ CSV_PATH = ROOT / "predictions_log.csv"
 CSV_ENABLED = os.getenv("PHISHGUARD_LOG_FEATURES", "").lower() in {"1", "true"}
 csv_lock = Lock()
 HOST_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", re.IGNORECASE)
+# Reviewed Git LFS object IDs. Update together with trusted replacement artifacts.
+ARTIFACT_SHA256 = {
+    "best_model.pkl": "2465a9a6399f78186d2bf4b5a4dd7ba87a2d6b874b70b691d4d8c524b58ac054",
+    "scaler.pkl": "4b76eb70e3b87c8a8d1f3e231086c16dc06c40807099610c0f33c54d72f537a2",
+}
 
 app = FastAPI(
     title="Phishing URL Detection API",
@@ -50,16 +57,23 @@ app.add_middleware(
 )
 
 
+def load_verified_artifact(filename: str):
+    # Deserialize the exact bytes verified here, even if the file changes during startup.
+    payload = (ROOT / "models" / filename).read_bytes()
+    if hashlib.sha256(payload).hexdigest() != ARTIFACT_SHA256[filename]:
+        raise ValueError("Model artifact checksum mismatch")
+    return joblib.load(io.BytesIO(payload))
+
+
 def load_artifacts():
-    # Joblib files can execute code. This path is reserved for trusted repository artifacts.
     try:
-        model = joblib.load(ROOT / "models" / "best_model.pkl")
-        scaler = joblib.load(ROOT / "models" / "scaler.pkl")
+        model = load_verified_artifact("best_model.pkl")
+        scaler = load_verified_artifact("scaler.pkl")
         if list(scaler.feature_names_in_) != FEATURE_NAMES or model.n_features_in_ != len(FEATURE_NAMES):
             raise ValueError("Model feature schema mismatch")
         phishing_index = list(model.classes_).index(1)
     except (OSError, ValueError, EOFError, AttributeError, ImportError, KeyError, UnpicklingError) as error:
-        logger.error("Model artifacts unavailable (%s). Check Git LFS and installed dependencies.", type(error).__name__)
+        logger.error("Model artifacts unavailable (%s). Check Git LFS, checksums and dependencies.", type(error).__name__)
         return None, None, None
     return model, scaler, phishing_index
 
@@ -87,12 +101,13 @@ async def validation_error(_request: Request, exc: RequestValidationError):
 
 
 def validate_url(value: str) -> str:
+    if len(value) > MAX_URL_LENGTH:
+        raise ValueError(f"URL must be at most {MAX_URL_LENGTH} characters.")
     url = value.strip()
     if not url:
         raise ValueError("URL cannot be empty.")
-    if len(url) > MAX_URL_LENGTH:
-        raise ValueError(f"URL must be at most {MAX_URL_LENGTH} characters.")
-    if any(char.isspace() or ord(char) < 32 or ord(char) == 127 or char == "\\" for char in url):
+    if any(char.isspace() or ord(char) < 32 or ord(char) == 127 or char == "\\"
+           or 0xD800 <= ord(char) <= 0xDFFF for char in url):
         raise ValueError("Enter a valid HTTP or HTTPS URL.")
 
     if not url.lower().startswith(("http://", "https://")):
@@ -104,13 +119,14 @@ def validate_url(value: str) -> str:
     try:
         parts = urlsplit(url)
         host = parts.hostname
-        if not host or (parts.port is not None and parts.port == 0):
+        if not host or parts.netloc.endswith(":") or parts.port == 0:
             raise ValueError
         try:
-            ip_address(host)
+            ip_address(host.removesuffix("."))
         except ValueError:
-            ascii_host = host.rstrip(".").encode("idna").decode("ascii")
-            if len(ascii_host) > 253 or not all(HOST_LABEL.fullmatch(label) for label in ascii_host.split(".")):
+            ascii_host = host.encode("idna").decode("ascii").removesuffix(".")
+            if (len(ascii_host) > 253 or re.fullmatch(r"[0-9]+(?:\.[0-9]+){3}", ascii_host)
+                    or not all(HOST_LABEL.fullmatch(label) for label in ascii_host.split("."))):
                 raise ValueError from None
     except (ValueError, UnicodeError):
         raise ValueError("Enter a valid HTTP or HTTPS URL.") from None
