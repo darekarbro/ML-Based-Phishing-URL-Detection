@@ -27,13 +27,13 @@
 
 | Check | Result |
 | --- | --- |
-| Python | Python 3.13.6, 21 regression tests passed, Ruff passed, and pip dependency consistency check passed. |
+| Python | Python 3.13.6, 26 regression tests passed, Ruff passed, and pip dependency consistency check passed. |
 | API and CLI | A live local Uvicorn check passed for health and Swagger. The documented CLI passed fast, detailed, and invalid-input checks. The backend has no separate build step. |
 | Dashboard | Clean npm install, ESLint, and Vite build passed. Chromium rendered success and validation errors using real responses produced by the local FastAPI implementation. Vite still reports a main JavaScript chunk above 500 kB, about 647 kB minified. |
-| Browser extensions | Nine JavaScript tests passed across the frontend client and both extension entry points. Chromium loaded the unpacked Chrome service worker and popup, and Firefox temporarily installed the Firefox source. Mozilla's web-ext linter reported zero warnings and errors. |
+| Browser extensions | Thirteen JavaScript tests passed across the frontend client and both extension entry points. Chromium loaded the unpacked Chrome service worker and popup, and Firefox temporarily installed the Firefox source. Mozilla's web-ext linter reported zero warnings and errors. |
 | Dependency and secret scanning | npm and pip audits reported zero known vulnerabilities after remediation. A redacted Gitleaks scan flagged seven credential-shaped matches in the tracked URL corpus. The 41-commit history scan flagged 11 matches, all in raw or extracted dataset CSVs. The scanner establishes a pattern match, and the values remain unverified. |
 | Documentation and CI | Mermaid CLI rendered the architecture block. Relative paths and anchors were checked, and actionlint passed. The GitHub-hosted jobs and default-branch status badge require the workflow to be published and run on GitHub. |
-| Public services | The Vercel dashboard and Firefox listing responded successfully. The existing hosted API accepted one synthetic detailed request and returned a numeric score and 20 features. This branch was tested locally. Hosting settings, production retention, and store upgrades require release validation. |
+| Public services | The Vercel dashboard and Firefox listing responded successfully. The hosted API accepted a synthetic detailed request and the production dashboard's CORS preflight. Its `GET /health` returned 404 during PR review, so it does not expose the candidate API contract. Verify the deployed revision, production retention, and store upgrades before release. |
 
 ## Model evidence
 
@@ -45,7 +45,7 @@
 | --- | --- |
 | Created, community | `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CHANGELOG.md`, `ROADMAP.md`, `.github/CODEOWNERS`, `.github/pull_request_template.md`, `.github/ISSUE_TEMPLATE/{bug,feature,documentation,config}.yml` |
 | Created, documentation and configuration | `Docs/{Model,Privacy,Release,Readiness-Audit}.md`, `Imgs/dashboard.png`, `.env.example`, `frontend/.env.example`, `pyproject.toml`, `requirements-dev.txt` |
-| Created, execution and verification | `.github/workflows/{ci,dependencies}.yml`, `scripts/{__init__,evaluate_shipped_model}.py`, `tests/test_api.py`, `tests/web-extensions.test.mjs`, `firefox-extension/scanner.js`, `phishing-extension/scanner.js` |
+| Created, execution and verification | `.github/workflows/{ci,dependencies}.yml`, `scripts/{__init__,evaluate_shipped_model}.py`, `tests/{test_api,test_cli}.py`, `tests/web-extensions.test.mjs`, `firefox-extension/scanner.js`, `phishing-extension/scanner.js` |
 | Modified, documentation and Python | `README.md`, `frontend/README.md`, `Docs/{Architecture,DPR,HLD,LLD,PROJECT_ANALYSIS}.md`, `.gitignore`, `API.py`, `feature_extraction.py`, `evaluate.py`, `predict.py`, `requirements.txt` |
 | Modified, frontend and extensions | `frontend/{package.json,package-lock.json}`, `frontend/src/{App.jsx,api.js}`, `frontend/src/components/{ResultCard,SearchBar}.jsx`, and each extension's `{background.js,manifest.json,popup.html,popup.js}` |
 | Renamed or removed | Moved `frontend/.env` to `frontend/.env.production`. Removed generated `_metadata.json` and `package.json` files from both tracked Vite temporary dependency directories. |

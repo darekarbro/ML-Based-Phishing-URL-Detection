@@ -13,11 +13,10 @@ def main():
     args = parser.parse_args()
 
     try:
-        response = requests.post(API_URL, json={"url": args.url, "mode": args.mode}, timeout=20)
+        response = requests.post(
+            API_URL, json={"url": args.url, "mode": args.mode}, timeout=20, allow_redirects=False,
+        )
         response.raise_for_status()
-        data = response.json()
-        score = data["probability"]
-        message = data["message"]
     except requests.HTTPError as error:
         print(f"Prediction failed (HTTP {error.response.status_code}).", file=sys.stderr)
         try:
@@ -30,6 +29,26 @@ def main():
     except requests.RequestException:
         print("Could not reach the prediction API. Check that uvicorn API:app is running.", file=sys.stderr)
         return 1
+
+    if 300 <= response.status_code < 400:
+        print("The prediction API returned a redirect. Check the local API address.", file=sys.stderr)
+        return 1
+
+    try:
+        data = response.json()
+        score = data["probability"]
+        message = data["message"]
+        features = data.get("features") if args.mode == "detailed" else None
+        if (
+            not isinstance(score, (int, float)) or isinstance(score, bool)
+            or not 0 <= score <= 100 or not isinstance(message, str)
+        ):
+            raise ValueError
+        if args.mode == "detailed" and (
+            not isinstance(features, dict) or not features
+            or any(not isinstance(value, int) or isinstance(value, bool) for value in features.values())
+        ):
+            raise ValueError
     except (KeyError, TypeError, ValueError):
         print("The prediction API returned an invalid response.", file=sys.stderr)
         return 1
@@ -37,8 +56,8 @@ def main():
     print(f"Mode         {args.mode}")
     print(f"Model score  {score}%")
     print(message)
-    if args.mode == "detailed":
-        for feature, value in (data.get("features") or {}).items():
+    if features:
+        for feature, value in features.items():
             print(f"  {feature:<20} {value}")
     return 0
 

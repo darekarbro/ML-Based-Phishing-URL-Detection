@@ -1,12 +1,18 @@
 importScripts('scanner.js');
 
-function injectWarningModal(url) {
+const activeScans = new Map();
+
+function updateWarningModal(url, visible) {
     if (window.location.href !== url) return;
     const domain = new URL(url).hostname;
-    if (document.getElementById('phishing-detector-modal')) return;
+    const previous = document.querySelector('#phishing-detector-modal[data-phishguard-url]');
+    if (visible && previous?.dataset.phishguardUrl === url) return;
+    if (previous?.dataset.phishguardUrl) previous.remove();
+    if (!visible) return;
 
     const overlay = document.createElement('div');
     overlay.id = 'phishing-detector-modal';
+    overlay.dataset.phishguardUrl = url;
     Object.assign(overlay.style, {
         position: 'fixed',
         top: '0',
@@ -139,13 +145,13 @@ function injectWarningModal(url) {
     overlay.appendChild(modal);
     document.body.appendChild(overlay);
 
-    document.getElementById('phishing-go-back').addEventListener('mouseover', function () { this.style.transform = 'scale(0.98)'; this.style.opacity = '0.9'; });
-    document.getElementById('phishing-go-back').addEventListener('mouseout', function () { this.style.transform = 'scale(1)'; this.style.opacity = '1'; });
+    btnBack.addEventListener('mouseover', function () { this.style.transform = 'scale(0.98)'; this.style.opacity = '0.9'; });
+    btnBack.addEventListener('mouseout', function () { this.style.transform = 'scale(1)'; this.style.opacity = '1'; });
 
-    document.getElementById('phishing-continue').addEventListener('mouseover', function () { this.style.background = 'rgba(255, 59, 48, 0.1)'; });
-    document.getElementById('phishing-continue').addEventListener('mouseout', function () { this.style.background = 'transparent'; });
+    btnContinue.addEventListener('mouseover', function () { this.style.background = 'rgba(255, 59, 48, 0.1)'; });
+    btnContinue.addEventListener('mouseout', function () { this.style.background = 'transparent'; });
 
-    document.getElementById('phishing-go-back').addEventListener('click', () => {
+    btnBack.addEventListener('click', () => {
         if (window.history.length > 1) {
             window.history.back();
         } else {
@@ -153,7 +159,7 @@ function injectWarningModal(url) {
         }
     });
 
-    document.getElementById('phishing-continue').addEventListener('click', () => {
+    btnContinue.addEventListener('click', () => {
         (globalThis.browser ?? globalThis.chrome).runtime.sendMessage({ action: 'dismissWarning' }).then(response => {
             if (response?.ok) {
                 overlay.remove();
@@ -169,53 +175,79 @@ async function updateBadge(tabId, result) {
     await browserAPI.action.setBadgeText({ text: result ? (result.isDanger ? '!' : '✓') : '?', tabId });
 }
 
-async function runScan(tabId, tabUrl, mode, automatic) {
-    const target = scanTarget(tabUrl);
-    if (!target) return null;
-
-    const url = target.href;
-    const key = String(tabId);
-    const fingerprint = await scanFingerprint(url);
-    const { [key]: previous } = await browserAPI.storage.session.get(key);
-    let result = previous?.fingerprint === fingerprint ? previous : null;
-
-    if (!automatic || !result) {
-        let data;
-        try {
-            data = await fetchPrediction(url, mode);
-        } catch {
-            if ((await browserAPI.tabs.get(tabId)).url === tabUrl) await updateBadge(tabId, null);
-            throw new Error('Prediction unavailable');
-        }
-        result = { fingerprint, data, isDanger: data.probability > 50, ignored: result?.ignored ?? false };
-    }
-
-    if ((await browserAPI.tabs.get(tabId)).url !== tabUrl) return null;
-    if (automatic && !(await automaticScanningEnabled())) return null;
-    await browserAPI.storage.session.set({ [key]: result });
-    await updateBadge(tabId, result);
-    if (automatic && result.isDanger && !result.ignored) {
-        // Some browser-protected sites do not allow extension scripts.
-        await browserAPI.scripting.executeScript({
-            target: { tabId },
-            func: injectWarningModal,
-            args: [url],
-        }).catch(() => {});
-    }
-    return result;
+function showTabWarning(tabId, url, visible) {
+    // Some browser-protected sites do not allow extension scripts.
+    return browserAPI.scripting.executeScript({
+        target: { tabId },
+        func: updateWarningModal,
+        args: [url, visible],
+    }).catch(() => {});
 }
 
-browserAPI.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-    if (changeInfo.status === 'loading') {
-        void browserAPI.action.setBadgeText({ text: '', tabId }).catch(() => {});
+async function runScan(tabId, tabUrl, mode, automatic) {
+    const target = scanTarget(tabUrl);
+    if (!target || (automatic && activeScans.get(tabId)?.tabUrl === tabUrl)) return null;
+
+    const scan = { tabUrl };
+    activeScans.set(tabId, scan);
+    const isCurrent = async () =>
+        (await browserAPI.tabs.get(tabId)).url === tabUrl
+        && (!automatic || await automaticScanningEnabled())
+        && activeScans.get(tabId) === scan;
+    const url = target.href;
+    const key = String(tabId);
+    try {
+        const fingerprint = await scanFingerprint(url);
+        const { [key]: previous } = await browserAPI.storage.session.get(key);
+        let result = automatic && previous?.fingerprint === fingerprint ? previous : null;
+
+        if (!await isCurrent()) return null;
+        if (!result) {
+            let data;
+            try {
+                data = await fetchPrediction(url, mode);
+            } catch {
+                if (await isCurrent()) await updateBadge(tabId, null);
+                throw new Error('Prediction unavailable');
+            }
+            const { [key]: latest } = await browserAPI.storage.session.get(key);
+            if (!await isCurrent()) return null;
+            const ignored = latest?.fingerprint === fingerprint && latest.ignored;
+            result = { fingerprint, data, isDanger: data.probability > 50, ignored: Boolean(ignored) };
+            await browserAPI.storage.session.set({ [key]: result });
+        }
+
+        await updateBadge(tabId, result);
+        if (automatic && result.isDanger && !result.ignored && await isCurrent()) {
+            await showTabWarning(tabId, url, true);
+        }
+        return result;
+    } finally {
+        if (activeScans.get(tabId) === scan) activeScans.delete(tabId);
     }
-    if (changeInfo.status === 'complete' && tab.url) {
-        return automaticScanningEnabled()
-            .then(enabled => enabled && runScan(tabId, tab.url, 'fast', true))
-            .catch(() => {});
+}
+
+async function handleTabUpdate(tabId, changeInfo, tab) {
+    if (changeInfo.url || changeInfo.status === 'loading') {
+        activeScans.delete(tabId);
+        await browserAPI.action.setBadgeText({ text: '', tabId });
     }
-});
+    const changedInPage = changeInfo.url && tab.status === 'complete' && !changeInfo.status;
+    if (!tab.url || (changeInfo.status !== 'complete' && !changedInPage)) return;
+    if (!await automaticScanningEnabled()) return;
+
+    const target = scanTarget(tab.url);
+    if (!target) return;
+    if (changedInPage) {
+        await showTabWarning(tabId, target.href, false);
+        return;
+    }
+    await runScan(tabId, tab.url, 'fast', true);
+}
+
+browserAPI.tabs.onUpdated.addListener((...args) => handleTabUpdate(...args).catch(() => {}));
 browserAPI.tabs.onRemoved.addListener(tabId => {
+    activeScans.delete(tabId);
     void browserAPI.storage.session.remove(String(tabId)).catch(() => {});
 });
 

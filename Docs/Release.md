@@ -23,7 +23,7 @@ Follow the [installation guide](../README.md#local-development) in a new virtual
 ## Release acceptance
 
 1. Confirm the bundled corpus's redistribution terms, triage credential-shaped dataset matches privately, and reconcile the Firefox marketplace license with the source and artifact terms.
-2. Merge a reviewed release candidate after CI passes on GitHub. Verify clean Git LFS checkout and rehearsal deployments from the candidate commit.
+2. Verify a clean Git LFS checkout and rehearsal deployments from the candidate commit. Before accepting a production deployment, verify the Hugging Face backend revision, `GET /health`, the dashboard origin's CORS preflight, and request logging and retention. Merge a reviewed candidate after GitHub CI passes.
 3. Run the [browser checklist](Privacy.md#browser-verification-checklist) on Chrome and Firefox. Confirm the published Firefox artifact's source commit and version, and verify the expected upgrade behavior.
 4. Generate source archives from the approved commit, model checksums and a model card, and separate browser archives that contain only the intended files and notices. Treat the tracked ZIPs as historical builds. The two checked-in Firefox ZIPs have identical bytes.
 5. Record artifact checksums, runtime versions, and smoke-test evidence. Publish a release or store update only after maintainer approval.

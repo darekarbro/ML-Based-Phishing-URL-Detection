@@ -21,5 +21,7 @@
 - Frontend lint failures and handling of failed or malformed prediction responses.
 - Extension use of stale scores after navigation, and successful-looking scans when the API fails.
 - CLI timeout and exit status handling, and model loading when the API starts outside the repository root.
+- Dashboard and CLI handling of malformed detailed results. Clients also stop prediction requests at redirects.
+- Extension badges and warnings after in-page URL changes, and older automatic results overwriting a manual scan.
 
 See the [release guide](Docs/Release.md) for existing component versions, preparation, and upgrade notes.

@@ -32,11 +32,14 @@ async function fetchPrediction(url, mode) {
     if (!Number.isFinite(data?.probability) || data.probability < 0 || data.probability > 100) {
         throw new Error('Invalid prediction score');
     }
+    const features = mode === 'detailed' ? data.features : null;
+    if (mode === 'detailed' && (!features || typeof features !== 'object' || Array.isArray(features)
+        || Object.keys(features).length === 0 || !Object.values(features).every(Number.isSafeInteger))) {
+        throw new Error('Invalid prediction features');
+    }
     return {
         probability: data.probability,
-        features: mode === 'detailed' && data.features && typeof data.features === 'object'
-            ? Object.fromEntries(Object.entries(data.features).filter(([, value]) => Number.isInteger(value)))
-            : null,
+        features,
     };
 }
 

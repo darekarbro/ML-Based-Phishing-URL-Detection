@@ -11,13 +11,18 @@ test('web client sends the requested mode and rejects invalid API responses', as
     t.mock.method(globalThis, 'fetch', async (url, options) => {
         assert.match(url, /\/predict$/);
         assert.deepEqual(JSON.parse(options.body), { url: 'https://example.com', mode: 'fast' });
-        return Response.json({ probability: 42, features: null });
+        assert.equal(options.redirect, 'error');
+        return Response.json({ probability: 42, features: { url_length: { value: 20 } } });
     });
-    assert.equal((await analyzeUrl('https://example.com', 'fast')).probability, 42);
+    assert.deepEqual(await analyzeUrl('https://example.com', 'fast'), { probability: 42, features: null });
     fetch.mock.mockImplementation(async () => Response.json({ detail: [] }, { status: 422 }));
     await assert.rejects(analyzeUrl('https://example.com'), /HTTP 422/);
     fetch.mock.mockImplementation(async () => Response.json({ probability: '42' }));
     await assert.rejects(analyzeUrl('https://example.com'), /invalid score/);
+    fetch.mock.mockImplementation(async () => Response.json({ probability: 42, features: { url_length: { value: 20 } } }));
+    await assert.rejects(analyzeUrl('https://example.com'), /invalid feature values/);
+    fetch.mock.mockImplementation(async () => Response.json({ probability: 42, features: { url_length: 20 } }));
+    assert.deepEqual((await analyzeUrl('https://example.com')).features, { url_length: 20 });
 });
 
 function extension(folder) {
@@ -28,8 +33,9 @@ function extension(folder) {
     const callbacks = {};
     const fetch = mock.fn(async () => Response.json({ probability: 20, features: { path_depth: 1 } }));
     const inject = mock.fn(async () => {});
+    const setBadgeText = mock.fn(async () => {});
     const api = {
-        action: { setBadgeBackgroundColor: async () => {}, setBadgeText: async () => {} },
+        action: { setBadgeBackgroundColor: async () => {}, setBadgeText },
         permissions: { contains: async () => granted },
         runtime: {
             getURL: (path) => 'extension://example/' + path,
@@ -60,9 +66,9 @@ function extension(folder) {
     vm.runInContext(fixtures(folder + '/background.js'), context);
     const popup = { url: api.runtime.getURL('popup.html') };
     return {
-        fetch, session, inject, url: (value) => { url = value; },
+        fetch, session, inject, setBadgeText, url: (value) => { url = value; },
         enabled: () => { automaticScanning = granted = true; },
-        tabUpdated: () => callbacks.updated(1, { status: 'complete' }, { url }),
+        tabUpdated: (changeInfo = { status: 'complete' }) => callbacks.updated(1, changeInfo, { url, status: 'complete' }),
         direct: (code) => vm.runInContext(code, context),
         message: (body, sender = popup) => new Promise((resolve) => {
             callbacks.message({ tabId: 1, ...body }, sender, resolve);
@@ -95,12 +101,14 @@ for (const folder of ['firefox-extension', 'phishing-extension']) {
         assert.equal((await ext.message({ action: 'cachedScan' })).result, null);
         ext.fetch.mock.mockImplementationOnce(async () => Response.json({ detail: 'try again' }, { status: 503 }));
         assert.equal((await ext.message({ action: 'manualScan', mode: 'fast' })).ok, false);
+        ext.fetch.mock.mockImplementationOnce(async () => Response.json({ probability: 20, features: [] }));
+        assert.equal((await ext.message({ action: 'manualScan', mode: 'detailed' })).ok, false);
         assert.equal((await ext.message({ action: 'manualScan', mode: 'detailed' })).result.data.features.path_depth, 1);
         ext.url('about:blank');
         assert.equal((await ext.message({ action: 'manualScan', mode: 'fast' })).unsupported, true);
         ext.url('https://demo:placeholder@example.test/');
         assert.equal((await ext.message({ action: 'manualScan', mode: 'fast' })).unsupported, true);
-        assert.equal(ext.fetch.mock.callCount(), 3);
+        assert.equal(ext.fetch.mock.callCount(), 4);
     });
 
     test(folder + ' ignores scan results after the tab navigates', async () => {
@@ -134,5 +142,41 @@ for (const folder of ['firefox-extension', 'phishing-extension']) {
         await ext.tabUpdated();
         assert.equal(ext.fetch.mock.callCount(), 2);
         assert.equal(ext.inject.mock.callCount(), 2);
+    });
+
+    test(folder + ' clears a previous warning and badge on a same-document URL change', async () => {
+        const ext = extension(folder);
+        ext.enabled();
+        ext.fetch.mock.mockImplementation(async () => Response.json({ probability: 90 }));
+        await ext.tabUpdated();
+        assert.equal(ext.inject.mock.calls[0].arguments[0].args[1], true);
+        assert.equal(ext.setBadgeText.mock.calls.at(-1).arguments[0].text, '!');
+
+        const nextUrl = 'https://example.test/another-page';
+        ext.url(nextUrl);
+        await ext.tabUpdated({ url: nextUrl });
+        assert.equal(ext.fetch.mock.callCount(), 1);
+        assert.equal(ext.setBadgeText.mock.calls.at(-1).arguments[0].text, '');
+        assert.deepEqual(Array.from(ext.inject.mock.calls[1].arguments[0].args), [nextUrl, false]);
+        assert.equal((await ext.message({ action: 'cachedScan' })).result, null);
+    });
+
+    test(folder + ' keeps a manual detailed result when an older automatic scan finishes later', async () => {
+        const ext = extension(folder);
+        ext.enabled();
+        const started = Promise.withResolvers();
+        const pending = Promise.withResolvers();
+        ext.fetch.mock.mockImplementationOnce(() => {
+            started.resolve();
+            return pending.promise;
+        });
+        const automatic = ext.tabUpdated();
+        await started.promise;
+        assert.equal((await ext.message({ action: 'manualScan', mode: 'detailed' })).ok, true);
+        pending.resolve(Response.json({ probability: 90 }));
+        await automatic;
+        assert.equal(ext.session['1'].data.features.path_depth, 1);
+        assert.equal(ext.setBadgeText.mock.calls.at(-1).arguments[0].text, '✓');
+        assert.equal(ext.inject.mock.callCount(), 0);
     });
 }
