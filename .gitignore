@@ -18,6 +18,9 @@ predictions_log.csv
 # Data
 urldata.csv
 urldata_extracted.csv
+/models/*.pkl
+/firefox-extension/*.zip
+/phishing-extension/*.zip
 
 # Personal docs
 PERSONAL_STUDY_GUIDE.md

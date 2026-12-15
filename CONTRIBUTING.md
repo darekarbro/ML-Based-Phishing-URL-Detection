@@ -1,6 +1,6 @@
 # Contributing to PhishGuard
 
-1. Fork the [repository](https://github.com/darekarbro/ML-Based-Phishing-URL-Detection). Clone your fork with Git LFS installed, run `git lfs pull`, and add the upstream repository as the `upstream` remote.
+1. Fork the [repository](https://github.com/darekarbro/ML-Based-Phishing-URL-Detection). Clone your fork and add the upstream repository as the `upstream` remote. The regression tests generate their own small synthetic model and scaler.
 2. Start work from the upstream default branch. Use a descriptive branch such as `fix/api-validation`, `docs/extension-install`, or `feat/local-scanning`.
 3. Follow the [local setup](README.md#local-development). Install backend test tools with `python -m pip install -r requirements-dev.txt` and frontend dependencies with `npm --prefix frontend ci`.
 4. Match the style of surrounding code. Keep the ordering of model features stable, keep equivalent Chrome and Firefox behavior in sync, and document API or data-handling changes.

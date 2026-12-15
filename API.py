@@ -73,7 +73,7 @@ def load_artifacts():
             raise ValueError("Model feature schema mismatch")
         phishing_index = list(model.classes_).index(1)
     except (OSError, ValueError, EOFError, AttributeError, ImportError, KeyError, UnpicklingError) as error:
-        logger.error("Model artifacts unavailable (%s). Check Git LFS, checksums and dependencies.", type(error).__name__)
+        logger.error("Model artifacts unavailable (%s). Check local files, checksums and dependencies.", type(error).__name__)
         return None, None, None
     return model, scaler, phishing_index
 

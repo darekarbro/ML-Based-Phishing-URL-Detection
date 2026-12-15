@@ -1,15 +1,55 @@
 import csv
+import hashlib
 import json
 from datetime import datetime
 from pathlib import Path
 
+import joblib
+import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.preprocessing import StandardScaler
 
 import API
 from feature_extraction import extract_features, get_feature_names
 
 client = TestClient(API.app)
+
+
+@pytest.fixture(scope="module")
+def synthetic_artifacts(tmp_path_factory):
+    root = tmp_path_factory.mktemp("synthetic_artifacts")
+    directory = root / "models"
+    directory.mkdir()
+    urls = [
+        "https://example.com/",
+        "https://example.org/about",
+        "http://login.example.test/verify?demo=1",
+        "http://account.example.test/confirm#demo",
+    ]
+    frame = pd.DataFrame([extract_features(url) for url in urls], columns=get_feature_names())
+    scaler = StandardScaler().fit(frame)
+    model = RandomForestClassifier(n_estimators=3, max_depth=2, random_state=42)
+    model.fit(scaler.transform(frame), [0, 0, 1, 1])
+    joblib.dump(model, directory / "best_model.pkl")
+    joblib.dump(scaler, directory / "scaler.pkl")
+    return root
+
+
+@pytest.fixture
+def model_ready(monkeypatch, synthetic_artifacts):
+    digests = {
+        path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in (synthetic_artifacts / "models").glob("*.pkl")
+    }
+    monkeypatch.setattr(API, "ROOT", synthetic_artifacts)
+    monkeypatch.setattr(API, "ARTIFACT_SHA256", digests)
+    model, scaler, phishing_index = API.load_artifacts()
+    assert model is not None
+    monkeypatch.setattr(API, "model", model)
+    monkeypatch.setattr(API, "scaler", scaler)
+    monkeypatch.setattr(API, "phishing_index", phishing_index)
 
 
 @pytest.mark.parametrize("url", [
@@ -21,7 +61,7 @@ client = TestClient(API.app)
     "example.com:8080/path",
     "https://example.com./",
 ])
-def test_supported_urls(url):
+def test_supported_urls(url, model_ready):
     result = client.post("/predict", json={"url": url, "mode": "detailed"})
     assert result.status_code == 200
     body = result.json()
@@ -40,14 +80,14 @@ def test_invalid_urls(url):
     assert response.status_code == 400
 
 
-def test_detailed_client_fixture_matches_served_model():
+def test_detailed_client_fixture_matches_api_features(model_ready):
     fixture = json.loads(Path(__file__).with_name("example-features.json").read_text())
     body = client.post("/predict", json={"url": "https://example.com/", "mode": "detailed"}).json()
     assert body["features"] == fixture
-    assert body["probability"] == 29.29
+    assert 0 <= body["probability"] <= 100
 
 
-def test_prediction_modes_and_readiness():
+def test_prediction_modes_and_readiness(model_ready):
     assert client.get("/health").json() == {"status": "ok"}
     fast = client.post("/predict", json={"url": "https://example.com"}).json()
     detailed = client.post("/predict", json={"url": "https://example.com", "mode": "Detailed"}).json()
@@ -60,7 +100,7 @@ def test_prediction_modes_and_readiness():
 def test_feature_values_and_order():
     features = extract_features("HTTPS://www.a.example.com/login/file.txt.exe?demo=1#section")
     assert len(features) == 20
-    assert list(features) == list(API.scaler.feature_names_in_)
+    assert list(features) == API.FEATURE_NAMES
     assert features["has_https"] == 1
     assert features["subdomain_count"] == 1
     assert features["query_param_count"] == 1
@@ -79,7 +119,9 @@ def test_bad_json_and_wrong_types_do_not_echo_inputs():
         assert "private-placeholder" not in response.text
 
 
-def test_missing_models(monkeypatch):
+def test_missing_models(monkeypatch, tmp_path):
+    monkeypatch.setattr(API, "ROOT", tmp_path)
+    assert API.load_artifacts() == (None, None, None)
     monkeypatch.setattr(API, "model", None)
     assert client.get("/health").status_code == 503
     assert client.post("/predict", json={"url": "https://example.com"}).status_code == 503
@@ -93,7 +135,7 @@ def test_unverified_artifacts_never_reach_joblib(tmp_path, monkeypatch):
     assert API.load_artifacts() == (None, None, None)
 
 
-def test_internal_errors_are_generic(monkeypatch):
+def test_internal_errors_are_generic(monkeypatch, model_ready):
     def fail(_url):
         raise RuntimeError("private-placeholder")
 
@@ -103,7 +145,7 @@ def test_internal_errors_are_generic(monkeypatch):
     assert response.json() == {"detail": "Prediction failed."}
 
 
-def test_optional_csv_excludes_urls_and_handles_write_failure(monkeypatch, tmp_path):
+def test_optional_csv_excludes_urls_and_handles_write_failure(monkeypatch, tmp_path, model_ready):
     path = tmp_path / "predictions.csv"
     monkeypatch.setattr(API, "CSV_PATH", path)
     monkeypatch.setattr(API, "CSV_ENABLED", False)
