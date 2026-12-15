@@ -1,23 +1,16 @@
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    if (message.action === 'allowDomain' && message.domain) {
-        chrome.storage.session.get([message.domain]).then(cachedData => {
-            if (cachedData[message.domain]) {
-                const updatedData = { ...cachedData[message.domain], ignored: true };
-                chrome.storage.session.set({ [message.domain]: updatedData }).then(() => {
-                    sendResponse({ success: true });
-                });
-            }
-        });
-        return true; // Keep the message channel open for sendResponse
-    }
-});
+const activeScans = new Map();
 
-function injectWarningModal(domain) {
-    // This function runs in the context of the webpage
-    if (document.getElementById('phishing-detector-modal')) return;
+function updateWarningModal(url, visible) {
+    if (window.location.href !== url) return;
+    const domain = new URL(url).hostname;
+    const previous = document.querySelector('#phishing-detector-modal[data-phishguard-url]');
+    if (visible && previous?.dataset.phishguardUrl === url) return;
+    if (previous?.dataset.phishguardUrl) previous.remove();
+    if (!visible) return;
 
     const overlay = document.createElement('div');
     overlay.id = 'phishing-detector-modal';
+    overlay.dataset.phishguardUrl = url;
     Object.assign(overlay.style, {
         position: 'fixed',
         top: '0',
@@ -56,7 +49,7 @@ function injectWarningModal(domain) {
         borderRadius: '20px', display: 'flex', alignItems: 'center',
         justifyContent: 'center', margin: '0 auto 24px'
     });
-    
+
     const svg1 = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg1.setAttribute('style', 'width: 32px; height: 32px; color: #ff3b30;');
     svg1.setAttribute('viewBox', '0 0 24 24');
@@ -98,7 +91,7 @@ function injectWarningModal(domain) {
         marginBottom: '32px', textAlign: 'left', display: 'flex', gap: '12px',
         alignItems: 'flex-start', border: '1px solid rgba(255, 59, 48, 0.2)'
     });
-    
+
     const svg2 = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg2.setAttribute('style', 'width: 20px; height: 20px; color: #ff453a; flex-shrink: 0; margin-top: 2px;');
     svg2.setAttribute('viewBox', '0 0 24 24');
@@ -150,13 +143,13 @@ function injectWarningModal(domain) {
     overlay.appendChild(modal);
     document.body.appendChild(overlay);
 
-    document.getElementById('phishing-go-back').addEventListener('mouseover', function () { this.style.transform = 'scale(0.98)'; this.style.opacity = '0.9'; });
-    document.getElementById('phishing-go-back').addEventListener('mouseout', function () { this.style.transform = 'scale(1)'; this.style.opacity = '1'; });
+    btnBack.addEventListener('mouseover', function () { this.style.transform = 'scale(0.98)'; this.style.opacity = '0.9'; });
+    btnBack.addEventListener('mouseout', function () { this.style.transform = 'scale(1)'; this.style.opacity = '1'; });
 
-    document.getElementById('phishing-continue').addEventListener('mouseover', function () { this.style.background = 'rgba(255, 59, 48, 0.1)'; });
-    document.getElementById('phishing-continue').addEventListener('mouseout', function () { this.style.background = 'transparent'; });
+    btnContinue.addEventListener('mouseover', function () { this.style.background = 'rgba(255, 59, 48, 0.1)'; });
+    btnContinue.addEventListener('mouseout', function () { this.style.background = 'transparent'; });
 
-    document.getElementById('phishing-go-back').addEventListener('click', () => {
+    btnBack.addEventListener('click', () => {
         if (window.history.length > 1) {
             window.history.back();
         } else {
@@ -164,113 +157,137 @@ function injectWarningModal(domain) {
         }
     });
 
-    document.getElementById('phishing-continue').addEventListener('click', () => {
-        chrome.runtime.sendMessage({ action: 'allowDomain', domain: domain }, (response) => {
-            if (response && response.success) {
-                overlay.remove();
-            }
-        });
+    btnContinue.addEventListener('click', (event) => {
+        if (!event.isTrusted) return;
+        overlay.remove();
+        // A failed rescan may already have invalidated the session entry.
+        void (globalThis.browser ?? globalThis.chrome).runtime.sendMessage({ action: 'dismissWarning' }).catch(() => {});
     });
 }
 
-chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
-    // Only scan when the page has fully loaded
-    if (changeInfo.status === 'complete' && tab.url) {
-        // Only process http and https URLs
-        if (!tab.url.startsWith('http://') && !tab.url.startsWith('https://')) {
-            return;
+async function updateBadge(tabId, result) {
+    await browserAPI.action.setBadgeBackgroundColor({
+        color: result ? (result.isDanger ? '#d32f2f' : '#388e3c') : '#9e9e9e', tabId,
+    });
+    await browserAPI.action.setBadgeText({ text: result ? (result.isDanger ? '!' : '✓') : '?', tabId });
+}
+
+function showTabWarning(tabId, url, visible) {
+    // Some browser-protected sites do not allow extension scripts.
+    return browserAPI.scripting.executeScript({
+        target: { tabId },
+        func: updateWarningModal,
+        args: [url, visible],
+    }).catch(() => {});
+}
+
+async function runScan(tabId, tabUrl, mode, automatic) {
+    const target = scanTarget(tabUrl);
+    if (!target || (automatic && activeScans.get(tabId)?.tabUrl === tabUrl)) return null;
+
+    const scan = { tabUrl };
+    activeScans.set(tabId, scan);
+    const isCurrent = async () =>
+        (await browserAPI.tabs.get(tabId)).url === tabUrl
+        && (!automatic || await automaticScanningEnabled())
+        && activeScans.get(tabId) === scan;
+    const url = target.href;
+    const key = String(tabId);
+    try {
+        const fingerprint = await scanFingerprint(url);
+        const { [key]: previous } = await browserAPI.storage.session.get(key);
+        let result = automatic && previous?.fingerprint === fingerprint ? previous : null;
+
+        if (!await isCurrent()) return null;
+        if (!result) {
+            let data;
+            try {
+                data = await fetchPrediction(url, mode);
+            } catch {
+                if (await isCurrent()) {
+                    await browserAPI.storage.session.remove(key);
+                    if (await isCurrent()) await updateBadge(tabId, null);
+                    if (previous?.isDanger && previous.fingerprint === fingerprint && await isCurrent()) {
+                        await showTabWarning(tabId, url, false);
+                    }
+                }
+                throw new Error('Prediction unavailable');
+            }
+            const { [key]: latest } = await browserAPI.storage.session.get(key);
+            if (!await isCurrent()) return null;
+            const ignored = latest?.fingerprint === fingerprint && latest.ignored;
+            result = { fingerprint, data, isDanger: data.probability > 50, ignored: Boolean(ignored) };
+            await browserAPI.storage.session.set({ [key]: result });
         }
 
-        try {
-            const urlObj = new URL(tab.url);
-            const domain = urlObj.hostname;
-
-            // Check if we've already scanned or are currently scanning this domain
-            const cachedData = await chrome.storage.session.get([domain]);
-            if (cachedData[domain]) {
-                const cache = cachedData[domain];
-
-                // If it's previously evaluated as danger but NOT ignored yet, we might need to re-inject if the page reloaded
-                if (cache.status === 'success' && cache.isDanger && !cache.ignored) {
-                    chrome.action.setBadgeBackgroundColor({ color: '#d32f2f', tabId });
-                    chrome.action.setBadgeText({ text: '!', tabId });
-                    chrome.scripting.executeScript({
-                        target: { tabId: tabId },
-                        func: injectWarningModal,
-                        args: [domain]
-                    });
-                    return;
-                }
-
-                if (cache.status === 'success') {
-                    chrome.action.setBadgeBackgroundColor({ color: cache.isDanger ? '#d32f2f' : '#388e3c', tabId });
-                    chrome.action.setBadgeText({ text: cache.isDanger ? '!' : '✓', tabId });
-                } else if (cache.status === 'error') {
-                    chrome.action.setBadgeBackgroundColor({ color: '#9e9e9e', tabId });
-                    chrome.action.setBadgeText({ text: '?', tabId });
-                }
-                return;
-            }
-
-            // Mark as scanning in cache
-            await chrome.storage.session.set({
-                [domain]: { status: 'scanning' }
-            });
-
-            // Call the Fast Scan API
-            const response = await fetch("https://omd1809-phishing-detector-api.hf.space/predict", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    url: tab.url,
-                    mode: "fast"
-                })
-            });
-
-            if (!response.ok) {
-                throw new Error("API Connection Failed");
-            }
-
-            const data = await response.json();
-            const isDanger = data.probability > 50;
-
-            // Cache the successful result
-            await chrome.storage.session.set({
-                [domain]: {
-                    status: 'success',
-                    data: data,
-                    isDanger: isDanger
-                }
-            });
-
-            // Update the extension badge for this tab
-            chrome.action.setBadgeBackgroundColor({ color: isDanger ? '#d32f2f' : '#388e3c', tabId });
-            chrome.action.setBadgeText({ text: isDanger ? '!' : '✓', tabId });
-
-            if (isDanger) {
-                chrome.scripting.executeScript({
-                    target: { tabId: tabId },
-                    func: injectWarningModal,
-                    args: [domain]
-                });
-            }
-
-        } catch (error) {
-            console.error("Background scan failed:", error);
-            const domain = new URL(tab.url).hostname;
-
-            // Cache the error result (No retry as requested)
-            await chrome.storage.session.set({
-                [domain]: {
-                    status: 'error'
-                }
-            });
-
-            // Update badge to grey with '?'
-            chrome.action.setBadgeBackgroundColor({ color: '#9e9e9e', tabId });
-            chrome.action.setBadgeText({ text: '?', tabId });
+        if (!await isCurrent()) return null;
+        await updateBadge(tabId, result);
+        if (automatic && result.isDanger && !result.ignored && await isCurrent()) {
+            await showTabWarning(tabId, url, true);
+        } else if (!result.isDanger && previous?.isDanger && previous.fingerprint === fingerprint
+            && await isCurrent()) {
+            await showTabWarning(tabId, url, false);
         }
+        return await isCurrent() ? result : null;
+    } finally {
+        if (activeScans.get(tabId) === scan) activeScans.delete(tabId);
     }
+}
+
+async function handleTabUpdate(tabId, changeInfo, tab) {
+    if (changeInfo.url || changeInfo.status === 'loading') {
+        activeScans.delete(tabId);
+        await browserAPI.action.setBadgeText({ text: '', tabId });
+    }
+    const changedInPage = changeInfo.url && tab.status === 'complete' && !changeInfo.status;
+    if (!tab.url || (changeInfo.status !== 'complete' && !changedInPage)) return;
+    if (!await automaticScanningEnabled()) return;
+
+    const target = scanTarget(tab.url);
+    if (!target) return;
+    if (changedInPage) {
+        await showTabWarning(tabId, target.href, false);
+        return;
+    }
+    await runScan(tabId, tab.url, 'fast', true);
+}
+
+browserAPI.tabs.onUpdated.addListener((...args) => handleTabUpdate(...args).catch(() => {}));
+browserAPI.tabs.onRemoved.addListener(tabId => {
+    activeScans.delete(tabId);
+    void browserAPI.storage.session.remove(String(tabId)).catch(() => {});
+});
+
+async function handleMessage(message, sender) {
+    if (message.action === 'dismissWarning') {
+        if (sender.frameId !== 0 || !sender.tab || !sender.url) return { ok: false };
+        const key = String(sender.tab.id);
+        const target = scanTarget(sender.url);
+        const { [key]: result } = await browserAPI.storage.session.get(key);
+        if (!target || !result || result.fingerprint !== await scanFingerprint(target.href)) return { ok: false };
+        await browserAPI.storage.session.set({ [key]: { ...result, ignored: true } });
+        return { ok: true };
+    }
+
+    if (sender.url !== browserAPI.runtime.getURL('popup.html')) return { ok: false };
+    const tab = await browserAPI.tabs.get(message.tabId);
+    const target = scanTarget(tab.url);
+    if (!target) return { ok: false, unsupported: true };
+    // A navigation between the popup click and this lookup must not submit a different URL.
+    if (message.fingerprint !== await scanFingerprint(target.href)) return { ok: false };
+    if (message.action === 'cachedScan') {
+        const key = String(tab.id);
+        const { [key]: result } = await browserAPI.storage.session.get(key);
+        return { ok: true, result: result?.fingerprint === message.fingerprint ? result : null };
+    }
+    if (message.action === 'manualScan' && ['fast', 'detailed'].includes(message.mode)) {
+        const result = await runScan(tab.id, tab.url, message.mode, false);
+        return { ok: Boolean(result), result };
+    }
+    return { ok: false };
+}
+
+browserAPI.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    void handleMessage(message, sender).then(sendResponse, () => sendResponse({ ok: false }));
+    return true;
 });

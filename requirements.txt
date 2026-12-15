@@ -1,11 +1,11 @@
-scikit-learn
+scikit-learn==1.8.0
 pandas
 numpy
 fastapi
 uvicorn
 matplotlib
 seaborn
-tldextract
+tldextract==5.3.1
 joblib
 tqdm
 xgboost

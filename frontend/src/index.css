@@ -502,6 +502,10 @@ body {
 
 /* Features Section */
 .features-toggle {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  font: inherit;
   display: flex;
   align-items: center;
   justify-content: space-between;

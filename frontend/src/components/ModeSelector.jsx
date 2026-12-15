@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
 
-export default function ModeSelector({ mode, setMode }) {
+export default function ModeSelector({ mode, setMode, disabled }) {
   const modes = [
     { id: 'fast', label: 'Fast Scan' },
     { id: 'detailed', label: 'Detailed Analysis' }
@@ -12,6 +12,8 @@ export default function ModeSelector({ mode, setMode }) {
         {modes.map((m) => (
           <button
             key={m.id}
+            disabled={disabled}
+            aria-pressed={mode === m.id}
             className={`mode-btn ${mode === m.id ? 'active' : ''}`}
             onClick={() => setMode(m.id)}
             style={{ flex: 1 }}

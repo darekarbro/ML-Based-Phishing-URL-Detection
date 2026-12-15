@@ -1,0 +1,19 @@
+name: Documentation improvement
+description: Report unclear, missing, or inaccurate documentation.
+title: '[Docs] '
+body:
+  - type: markdown
+    attributes:
+      value: This form is public. Use synthetic examples and omit credentials, private URLs, and vulnerability details.
+  - type: input
+    id: page
+    attributes:
+      label: Repository file or section
+    validations:
+      required: true
+  - type: textarea
+    id: correction
+    attributes:
+      label: What needs to change and why
+    validations:
+      required: true

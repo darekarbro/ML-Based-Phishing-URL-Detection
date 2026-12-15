@@ -1,0 +1,22 @@
+{
+  "url_length": 20,
+  "hostname_length": 11,
+  "count.": 1,
+  "count-digits": 0,
+  "count-": 0,
+  "count@": 0,
+  "count%": 0,
+  "subdomain_count": 0,
+  "suspicious_tld": 0,
+  "use_of_ip": 0,
+  "has_https": 1,
+  "path_length": 1,
+  "fd_length": 0,
+  "path_depth": 0,
+  "query_param_count": 0,
+  "tld_in_path": 0,
+  "double_extension": 0,
+  "has_fragment": 0,
+  "short_url": 0,
+  "phish_keyword": 0
+}

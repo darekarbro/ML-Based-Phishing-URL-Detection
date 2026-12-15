@@ -1,5 +1,7 @@
 # Detailed Project Report (DPR): Phishing URL Detection
 
+> Historical design notes. See [Architecture](Architecture.md), [Model and dataset](Model.md), and [Privacy and deployment](Privacy.md) for the current implementation and verified evidence.
+
 ## 1. Project Introduction
 This project develops a **production-ready Phishing URL Detection system** using Machine Learning and heuristic feature engineering. The system provides real-time classification via multiple interfaces (REST API, Web UI, Browser Extension) and integrates with business intelligence tools for continuous monitoring.
 

@@ -1,413 +1,134 @@
-<div align="center">
-  <img src="Imgs/logo-banner.png" alt="PhishGuard - AI Powered URL Protection" width="640" />
-</div>
+<img src="Imgs/logo-banner.png" alt="PhishGuard project banner" width="640">
 
-# Phishing URL Detection Using Machine Learning
+# PhishGuard – ML-Based Phishing URL Detection
 
-![Phishing Detection](https://img.shields.io/badge/Machine%20Learning-Phishing%20Detection-blue.svg)
-![Python](https://img.shields.io/badge/Python-3.8%2B-green.svg)
-![FastAPI](https://img.shields.io/badge/FastAPI-API-teal.svg)
+[**Open the live web app**](https://ml-based-phishing-url-detection.vercel.app/) · [**Install the official Firefox add-on**](https://addons.mozilla.org/addon/phishing-url-detector/)
 
-## Overview
+[![GPL-2.0](https://img.shields.io/badge/license-GPL--2.0-blue)](LICENSE)
+[![CI](https://github.com/darekarbro/ML-Based-Phishing-URL-Detection/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/darekarbro/ML-Based-Phishing-URL-Detection/actions/workflows/ci.yml)
+[![Python 3.13](https://img.shields.io/badge/Python-3.13-3776ab)](requirements.txt)
+[![GitHub stars](https://img.shields.io/github/stars/darekarbro/ML-Based-Phishing-URL-Detection)](https://github.com/darekarbro/ML-Based-Phishing-URL-Detection)
+[![GitHub forks](https://img.shields.io/github/forks/darekarbro/ML-Based-Phishing-URL-Detection)](https://github.com/darekarbro/ML-Based-Phishing-URL-Detection/forks)
 
-This project implements an ML-based system for detecting phishing URLs. It extracts 20 structural, domain, and behavioral features from URLs and uses machine learning models to classify them as phishing or legitimate. The system includes a training pipeline, REST API for inference, browser extension for real-time detection, and web interface.
+PhishGuard scores links for phishing risk using measurable properties of the URL. Phishing links can imitate familiar brands and direct people to deceptive pages that request credentials or payment information. PhishGuard lets users inspect one additional signal before deciding how to handle a link.
 
-## Problem Statement
+- **Web dashboard** for quick scoring or inspection of the 20 input features.
+- **REST API and CLI** for local development, scripted checks, and teaching examples.
+- **Firefox and Chrome extension source** with toolbar scans and optional automatic warnings on loaded pages. Mozilla hosts the official Firefox add-on. Chrome installation uses the unpacked source.
+- **Training and evaluation** with a Jupyter notebook, shipped Random Forest and scaler in Git LFS, and a script to reevaluate the artifacts.
 
-The challenge is to flag possible phishing attempts automatically using clues in the URL itself, such as its length, domain, and path.
+The score is advisory. Legitimate URLs can score high, phishing URLs can score low, and the model can miss threats contained in page content. Use synthetic examples with the hosted service, since submitted URLs can contain private information. [Privacy and deployment](Docs/Privacy.md)
 
----
+## Architecture and stack
 
-## Features Extracted
+```mermaid
+flowchart LR
+    Web["React and Vite dashboard"] --> API["FastAPI · POST /predict"]
+    CLI["Python CLI"] --> API
+    Extensions["Chrome and Firefox extensions"] --> API
+    API --> Features["20 lexical URL features"]
+    Features --> Scaler["StandardScaler"]
+    Scaler --> Forest["Random Forest"]
+    Forest --> Result["Advisory score and optional feature values"]
+    Forest --> CSV["Optional feature CSV export"]
+    Dataset["Labeled URL CSV"] --> Notebook["Jupyter training notebook"]
+    Notebook --> Scaler
+    Notebook --> Forest
+```
 
-The system extracts 20 features across the following categories:
+The dashboard uses React, Vite, Recharts, and Framer Motion. The service uses Python, FastAPI, pandas, scikit-learn, and Joblib. The Manifest V3 extensions use browser-native APIs and JavaScript. The CLI sends requests to the local API. The service analyzes URL text and performs inference without opening the submitted destination. [Architecture and deployment entry points](Docs/Architecture.md)
 
-### Structural Features
+## Model evaluation
 
-1. url_length - Total character length of the URL
-2. hostname_length - Length of the domain name
-3. count. - Number of dots in the URL
-4. count-digits - Total number of numeric digits
-5. count- - Number of hyphens (commonly used in phishing URLs)
-6. count@ - Number of @ symbols (often used to obscure the actual domain)
-7. count% - Number of percent symbols (indicates URL encoding)
+The notebook extracts lexical features, splits the labeled data 80/20 with stratification and seed `42`, fits a scaler on the training split, and compares Decision Tree, Random Forest, Logistic Regression, and XGBoost. It then tunes the selected model and exports the scaler and estimator.
 
-### Domain Features
+The shipped Random Forest produced these results when reevaluated on the reconstructed 90,036-row notebook split. Precision, recall, and F1 use the malicious label as the positive class.
 
-8. subdomain_count - Number of subdomains
-9. suspicious_tld - Binary indicator for suspicious top-level domains
-10. use_of_ip - Binary indicator if domain is an IP address
-11. has_https - Binary indicator for HTTPS protocol
+| Accuracy | Precision | Recall | F1 |
+| --- | --- | --- | --- |
+| 99.52% | 99.78% | 98.17% | 98.96% |
 
-### Path and Behavior Features
+This is a historical, row-level split used during model selection. Future URLs and unseen domains require independent evaluation. The dataset's labels distinguish malicious and benign URLs, so the score can also reflect signals associated with malicious URLs beyond phishing. The [model documentation](Docs/Model.md) includes the confusion matrix, methodology, retrieval and retraining steps, and dataset attribution and licensing status.
 
-12. path_length - Length of URL path
-13. fd_length - Length of the first directory
-14. path_depth - Number of directories in the path
-15. query_param_count - Number of URL parameters
-16. tld_in_path - Binary indicator for domain extension in path
+## Local development
 
-### Security Indicators
+Use **Python 3.13**, **Node.js 24 LTS**, **npm**, and **Git LFS**. Install Git LFS before cloning. If the model files are small text pointers after checkout, run `git lfs pull` from the repository root.
 
-17. double_extension - Binary indicator for suspicious double file extensions
-18. has_fragment - Binary indicator for URL fragment identifiers
-19. short_url - Binary indicator for link shortener services
-20. phish_keyword - Binary indicator for common phishing keywords
+```sh
+git lfs install
+git clone https://github.com/darekarbro/ML-Based-Phishing-URL-Detection.git
+cd ML-Based-Phishing-URL-Detection
+git lfs pull
+python -m venv .venv
+```
 
----
+Activate the environment with `source .venv/bin/activate` on macOS or Linux, or `.venv\Scripts\Activate.ps1` in Windows PowerShell. Install dependencies and start the API from the checkout.
 
-## Machine Learning Models
-
-The system evaluates and compares four machine learning algorithms:
-
-- Decision Tree (DT) - Baseline
-- Random Forest (RF) - Selected model
-- Logistic Regression (LR) - Linear baseline
-- XGBoost - Gradient boosting approach
-
-### Model Selection
-
-Random Forest is used as the primary model based on the following characteristics:
-
-- Ensemble approach - Multiple decision trees reduce overfitting
-- Feature robustness - Handles independent URL features effectively
-- Recall performance - Achieves high sensitivity for phishing detection
-- Computational efficiency - Parallel tree building at scale
-- Feature interpretability - Provides feature importance rankings
-
-### Evaluation Metrics
-
-Models are evaluated using:
-
-- Accuracy - Overall correctness
-- Precision - Positive prediction accuracy
-- Recall - Detection rate of actual positives
-- F1-Score - Harmonic mean of precision and recall
-
-Results and visualizations are generated in the Jupyter Notebook.
-
----
-
-## Installation and Usage
-
-### 1. Install Requirements
-
-```bash
+```sh
 python -m pip install -r requirements.txt
-```
-
-### 2. Train Models (Optional)
-
-To retrain models, ensure `urldata.csv` is in the project directory and run:
-
-```bash
-jupyter notebook Training_Pipeline.ipynb
-```
-
-This extracts 20 features, trains all models on the dataset, performs hyperparameter tuning, and saves the best model to `models/best_model.pkl`.
-
-### 3. Start API Server
-
-```bash
 python -m uvicorn API:app --reload
 ```
 
-The API will be available at `http://127.0.0.1:8000`.
+Start the frontend in another terminal.
 
-### 4. Access Interfaces
-
-#### Web Interface
-
-```bash
+```sh
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-Access at `http://localhost:5173`.
+Open [http://localhost:5173](http://localhost:5173). Dev builds default to the local API at `http://127.0.0.1:8000`. For a different API, copy [frontend/.env.example](frontend/.env.example) to `frontend/.env.local` and replace the base URL. Production builds use the public API by default. Backend environment variables and proxy requirements are documented in [Privacy and deployment](Docs/Privacy.md).
 
-#### Browser Extension
+## API and CLI
 
-1. Open `phishing-extension/` directory
-2. In Chrome/Firefox, go to extensions page
-3. Enable "Developer Mode"
-4. Click "Load unpacked" and select the `phishing-extension/` folder
+Open [local Swagger UI](http://127.0.0.1:8000/docs) with the API running. Use `GET /health` to check model readiness and `POST /predict` for scores. For a shell-independent request, start with the [CLI](predict.py).
 
-#### Command Line
-
-```bash
-python predict.py "http://example.com"
+```sh
+python predict.py https://example.com
+python predict.py https://example.com --mode detailed
 ```
 
-For detailed feature output:
+This PowerShell example sends the JSON request directly to the API.
 
-```bash
-python predict.py "http://example.com" --mode detailed
+```powershell
+Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:8000/predict' -ContentType 'application/json' -Body '{"url":"https://example.com","mode":"detailed"}'
 ```
 
----
+The default `fast` mode returns `probability` (a 0–100 model score), `message`, `timestamp` (UTC), and `features: null`. In `detailed` mode, `features` contains the 20 named feature values. The API accepts HTTP(S) URLs and bare hostnames up to 8,192 characters. Invalid URLs or modes return 400, malformed bodies return 422, and missing model artifacts return 503. See [the service contract](Docs/Architecture.md#api-contract) for error behavior.
 
-## API Reference
+## Browser extensions
 
-### Prediction Endpoint
+**Firefox Store** · Install [Phishing URL Detector from Mozilla Add-ons](https://addons.mozilla.org/addon/phishing-url-detector/). The signed listing and the repository source follow separate release paths.
 
-POST `/predict`
+**Firefox development** · In Firefox 142 or later, open `about:debugging#/runtime/this-firefox`, select **Load Temporary Add-on**, and select [firefox-extension/manifest.json](firefox-extension/manifest.json). Temporary installations expire on restart.
 
-#### Fast Mode Request
+**Chrome development** · Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select [phishing-extension/](phishing-extension/). Use a current Chrome browser. The manifest requires Chrome 103 or later.
 
-```json
-{
-  "url": "http://example.com",
-  "mode": "fast"
-}
-```
+In either source build, open an HTTP(S) page and use the toolbar popup for a fast or detailed scan. To test automatic warnings, turn on **Scan pages automatically** and grant the requested website access. Both source builds use the hosted API by default. [Browser verification checklist and permissions](Docs/Privacy.md#browser-extensions)
 
-#### Fast Mode Response
+## Project demo
 
-```json
-{
-  "probability": 98.4,
-  "message": "The URL has a phishing probability of 98.4%.",
-  "timestamp": "2026-04-21T21:00:00.000000"
-}
-```
+![PhishGuard dashboard showing a detailed model score for example.com](Imgs/dashboard.png)
 
-#### Detailed Mode Request
+The [original Random Forest evaluation graphic](Imgs/confusion_matrix_Random_Forest.png) shows the notebook's initial candidate evaluation. See the [model documentation](Docs/Model.md#reevaluate-the-shipped-artifacts) for the separate evaluation of the shipped artifact.
 
-```json
-{
-  "url": "http://example.com",
-  "mode": "detailed"
-}
-```
+## Repository structure
 
-#### Detailed Mode Response
+| Path | Contents |
+| --- | --- |
+| [API.py](API.py) · [predict.py](predict.py) | FastAPI service and local CLI |
+| [feature_extraction.py](feature_extraction.py) · [evaluate.py](evaluate.py) | Shared lexical features and notebook evaluation helpers |
+| [Training_Pipeline.ipynb](Training_Pipeline.ipynb) · [models/](models/) | Training notebook and Git LFS inference artifacts |
+| [frontend/](frontend/) | React dashboard |
+| [firefox-extension/](firefox-extension/) · [phishing-extension/](phishing-extension/) | Firefox and Chrome extension source |
+| [Docs/](Docs/) · [tests/](tests/) | Architecture, model and privacy notes, release guide, and regression tests |
 
-```json
-{
-  "probability": 98.4,
-  "message": "The URL has a phishing probability of 98.4%.",
-  "features": {
-    "url_length": 31,
-    "hostname_length": 25,
-    "count.": 1,
-    "count-digits": 0,
-    "count-": 2,
-    "count@": 0,
-    "count%": 0,
-    "subdomain_count": 0,
-    "suspicious_tld": 1,
-    "use_of_ip": 0,
-    "has_https": 0,
-    "path_length": 0,
-    "fd_length": 0,
-    "path_depth": 0,
-    "query_param_count": 0,
-    "tld_in_path": 0,
-    "double_extension": 0,
-    "has_fragment": 0,
-    "short_url": 0,
-    "phish_keyword": 1
-  },
-  "timestamp": "2026-04-21T21:00:00.000000"
-}
-```
+## Contributing and reporting
 
----
+PhishGuard can support a local demo, a classroom exercise on model errors, or an experiment with URL features. Start with [CONTRIBUTING.md](CONTRIBUTING.md), [beginner contribution opportunities](ROADMAP.md#contributor-entry-points), and the [code of conduct](CODE_OF_CONDUCT.md). Report vulnerabilities through [GitHub private reporting](SECURITY.md).
 
-## Logging and Analytics
+The GitHub maintainer is [@darekarbro](https://github.com/darekarbro). See [the contributors graph](https://github.com/darekarbro/ML-Based-Phishing-URL-Detection/graphs/contributors), the [changelog](CHANGELOG.md), and the [roadmap](ROADMAP.md).
 
-All API predictions are logged to `predictions_log.csv` with the following fields:
+## License and acknowledgements
 
-- timestamp - Prediction timestamp
-- url - Analyzed URL
-- probability - Phishing probability (0-100)
-- All 20 extracted features
-
-### Power BI Integration
-
-To integrate with Power BI:
-
-1. Open Power BI Desktop
-2. Select Get Data > Text/CSV and import `predictions_log.csv`
-3. Create visualizations for detection trends and feature analysis
-
----
-
-## Project Structure
-
-```
-API.py                          # FastAPI inference server
-evaluate.py                     # Model evaluation functions
-feature_extraction.py           # Feature engineering module
-predict.py                      # Command-line prediction tool
-Training_Pipeline.ipynb         # Model training notebook
-requirements.txt                # Python dependencies
-
-models/
-  best_model.pkl                # Trained model
-
-frontend/                       # React web application
-  index.html
-  package.json
-  vite.config.js
-  public/
-  src/
-    App.jsx
-    App.css
-    main.jsx
-    index.css
-    api.js
-    telemetry.css
-    assets/
-    components/
-      ModeSelector.jsx
-      ResultCard.jsx
-      SearchBar.jsx
-      ThemeToggle.jsx
-
-phishing-extension/             # Browser extension
-  background.js
-  manifest.json
-  popup.html
-  popup.js
-  style.css
-
-firefox-extension/              # Firefox extension
-  background.js
-  manifest.json
-  popup.html
-  popup.js
-  style.css
-
-Docs/
-  Architecture.md               # System architecture
-  DPR.md                        # Detailed project report
-  HLD.md                        # High-level design
-  LLD.md                        # Low-level design
-  PROJECT_ANALYSIS.md           # Project analysis
-```
-
----
-
-## System Requirements
-
-### Backend Requirements
-
-- Python 3.8 or higher (3.11+ recommended)
-- RAM: Minimum 4GB (8GB+ for training)
-- Multi-core processor (for parallel operations)
-- 500MB free disk space
-
-### Frontend Requirements
-
-- Node.js 16+
-- npm/yarn (latest version)
-- Modern browser (Chrome, Firefox, Safari, or Edge)
-
-### Browser Extension Requirements
-
-- Chrome 88+
-- Firefox 89+
-
----
-
-## Dependencies
-
-### Backend Stack
-
-- fastapi - REST API framework
-- uvicorn - ASGI server
-- scikit-learn - ML models
-- xgboost - Gradient boosting
-- pandas - Data manipulation
-- numpy - Numerical computing
-- tldextract - TLD extraction
-- joblib - Model serialization
-- tqdm - Progress bars
-- requests - HTTP client
-- matplotlib, seaborn - Visualization
-
-### Frontend Stack
-
-- react - UI framework
-- vite - Build tool
-- framer-motion - Animations
-- lucide-react - Icons
-- recharts - Charts
-
----
-
-## Performance Benchmarks
-
-| Operation | Time | Hardware |
-|-----------|------|----------|
-| Single URL prediction | 10-30ms | Intel i7, 16GB RAM |
-| 450k URL batch extraction | 5-10 min | 8-core CPU, 16GB RAM |
-| Model training | 15-30 min | 8-core CPU, 16GB RAM |
-| API throughput | 100+ req/s | Single instance |
-
----
-
-## Security Considerations
-
-1. CORS Policy - Currently set to wildcard; restrict to specific domains in production
-2. Input Validation - All URLs validated before processing
-3. Model Safety - Load models only from trusted sources
-4. Privacy - URLs are logged to CSV; implement data retention policies
-5. Rate Limiting - Consider adding rate limiting for production deployment
-
----
-
-## Documentation
-
-For detailed information, see:
-
-- Architecture.md - System design and components
-- HLD.md - High-level design and workflows
-- LLD.md - Low-level module specifications
-- DPR.md - Detailed project report
-- PROJECT_ANALYSIS.md - Project overview
-
----
-
-## Contributing
-
-To contribute improvements:
-
-1. Test changes thoroughly with multiple URL samples
-2. Update documentation if architecture changes
-3. Maintain consistent code style
-4. Add unit tests for new features
-
----
-
-## License
-
-This project is licensed under the MIT License - see the LICENSE file for details.
-
----
-
-## References
-
-- Dataset - Public phishing URL datasets from Kaggle and research sources
-- XGBoost - https://xgboost.readthedocs.io
-- FastAPI - https://fastapi.tiangolo.com
-- React - https://react.dev
-- Power BI - https://powerbi.microsoft.com
-
----
-
-## Support
-
-For issues, questions, or suggestions:
-
-- Open an issue on GitHub
-- Check existing documentation
-- Review API logs in predictions_log.csv
-
----
-
-Last Updated: June 1, 2026
-Version: 1.0.0
-Status: Production Ready
+The repository contains the [GNU General Public License v2.0](LICENSE). The published Firefox listing declares MPL-2.0. The likely source of the bundled URL corpus is Siddharth Kumar's [Malicious And Benign URLs](https://www.kaggle.com/datasets/siddharthkumar25/malicious-and-benign-urls), whose public metadata lists its license as unknown. See [Licensing and provenance](Docs/Model.md#licensing-and-provenance) before redistributing the corpus or extension archives. Thanks to the maintainers of scikit-learn, the Public Suffix List, FastAPI, React, and the other upstream dependencies.

@@ -3,8 +3,8 @@ import { motion } from 'framer-motion';
 import { Link2, ArrowRight, ShieldCheck, ShieldAlert } from 'lucide-react';
 
 const QUICK_TESTS = [
-  { label: 'Suspicious', url: 'http://secure-login-update.xyz/verify?user=12345', icon: ShieldAlert, color: '#ff453a' },
-  { label: 'Safe', url: 'https://www.apple.com', icon: ShieldCheck, color: '#30d158' },
+  { label: 'Login Example', url: 'http://login.example.test/verify?demo=1', icon: ShieldAlert, color: '#ff453a' },
+  { label: 'Simple Example', url: 'https://example.com', icon: ShieldCheck, color: '#30d158' },
 ];
 
 export default function SearchBar({ onSearch, isLoading }) {

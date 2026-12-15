@@ -17,7 +17,7 @@
     </div>
 
     <p class="subtitle">
-        Analyze the current website for phishing risk
+        Scans send the full page URL to the hosted API.
     </p>
 
     <div class="action-buttons">
@@ -37,11 +37,16 @@
         </button>
     </div>
 
-    <div id="resultBox" class="result-card hidden">
+    <p class="subtitle">
+        <label><input type="checkbox" id="automaticScan"> Scan pages automatically</label>
+    </p>
+
+    <div id="resultBox" class="result-card hidden" aria-live="polite">
         <!-- Content will be injected here -->
     </div>
 </div>
 
+<script src="scanner.js"></script>
 <script src="popup.js"></script>
 
 </body>

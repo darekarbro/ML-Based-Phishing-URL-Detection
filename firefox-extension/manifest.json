@@ -4,16 +4,18 @@
   "version": "1.1",
   "permissions": [
     "activeTab",
-    "tabs",
     "storage",
     "scripting"
   ],
   "host_permissions": [
-    "https://omd1809-phishing-detector-api.hf.space/*",
-    "<all_urls>"
+    "https://omd1809-phishing-detector-api.hf.space/*"
+  ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
   ],
   "background": {
-    "scripts": ["background.js"]
+    "scripts": ["scanner.js", "background.js"]
   },
   "action": {
     "default_popup": "popup.html",
@@ -36,7 +38,7 @@
       "strict_min_version": "142.0",
       "data_collection_permissions": {
         "required": [
-          "websiteActivity"
+          "browsingActivity"
         ]
       }
     }

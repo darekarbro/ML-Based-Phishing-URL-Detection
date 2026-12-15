@@ -1,0 +1,19 @@
+name: Feature request
+description: Suggest an improvement to PhishGuard.
+title: '[Feature] '
+body:
+  - type: markdown
+    attributes:
+      value: This form is public. Use synthetic examples and report security issues through GitHub private vulnerability reporting.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Use case and current limitation
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+    validations:
+      required: true
