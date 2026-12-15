@@ -1,9 +1,13 @@
-import re
-from urllib.parse import urlparse, parse_qs
-import tldextract
 import multiprocessing
+import re
 from concurrent.futures import ProcessPoolExecutor
+from urllib.parse import parse_qs, urlparse
+
+import tldextract
 from tqdm import tqdm
+
+# Use the bundled Public Suffix List. Inference never fetches a target URL or updates the list.
+extract_domain = tldextract.TLDExtract(cache_dir=None, suffix_list_urls=())
 
 # Suspicious TLDs often used for phishing
 SUSPICIOUS_TLDS = {
@@ -35,11 +39,11 @@ def extract_features(url):
     Extracts exactly 20 features from a given URL for phishing detection.
     Returns a dictionary of features.
     """
-    if not url.startswith('http'):
+    if not url.lower().startswith(('http://', 'https://')):
         url = 'http://' + url
         
     parsed_url = urlparse(url)
-    ext = tldextract.extract(url)
+    ext = extract_domain(url)
     hostname = (parsed_url.hostname or '').lower()
     
     features = {}

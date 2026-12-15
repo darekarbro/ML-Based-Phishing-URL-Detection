@@ -1,0 +1,25 @@
+name: Bug report
+description: Report a problem with a documented feature.
+title: '[Bug] '
+body:
+  - type: markdown
+    attributes:
+      value: Use synthetic examples with example.com or example.test. Keep credentials, private URLs, browser history, and security vulnerabilities out of public reports.
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Observed and expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction steps using synthetic inputs
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Component, version or commit, and OS or browser version
+    validations:
+      required: true

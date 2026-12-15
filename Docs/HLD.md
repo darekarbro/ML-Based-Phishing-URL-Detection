@@ -1,5 +1,7 @@
 # High-Level Design (HLD): Phishing URL Detection
 
+> Historical design notes. See [Architecture](Architecture.md), [Model and dataset](Model.md), and [Privacy and deployment](Privacy.md) for the current implementation and verified evidence.
+
 ## 1. Design Overview
 Researchers train the phishing classifier in a notebook. The web UI and browser extension call the inference API to classify URLs in real time.
 

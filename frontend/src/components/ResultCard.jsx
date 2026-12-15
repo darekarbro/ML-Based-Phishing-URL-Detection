@@ -5,9 +5,9 @@ import { Radar, RadarChart, PolarGrid, PolarAngleAxis, ResponsiveContainer, Tool
 import '../telemetry.css';
 
 function getVerdict(probability) {
-  if (probability >= 70) return { level: 'danger', label: 'Critical Threat', icon: XCircle, sub: 'High probability of phishing. Do not proceed.', color: '#ff453a' };
+  if (probability >= 70) return { level: 'danger', label: 'High Phishing Score', icon: XCircle, sub: 'The model flagged this URL. Verify the destination before proceeding.', color: '#ff453a' };
   if (probability >= 40) return { level: 'warning', label: 'Suspicious', icon: AlertTriangle, sub: 'Anomalies detected. Proceed with caution.', color: '#ffd60a' };
-  return { level: 'safe', label: 'Secure', icon: ShieldCheck, sub: 'No malicious indicators identified.', color: '#30d158' };
+  return { level: 'safe', label: 'Lower Model Score', icon: ShieldCheck, sub: 'Use caution. A low score cannot establish that a site is safe.', color: '#30d158' };
 }
 
 // Map the 20 raw features into 4 intuitive risk dimensions (0-100 scale) for the Radar Chart
@@ -133,7 +133,7 @@ export default function ResultCard({ result, url }) {
           <div className={`prob-value ${verdict.level}`}>
             {probability}<span className="prob-unit">%</span>
           </div>
-          <div className="prob-label">Risk Profile</div>
+          <div className="prob-label">Model Score</div>
         </div>
       </div>
 

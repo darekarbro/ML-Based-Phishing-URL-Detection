@@ -1,5 +1,7 @@
 # Low-Level Design (LLD): Phishing URL Detection
 
+> Historical design notes. See [Architecture](Architecture.md), [Model and dataset](Model.md), and [Privacy and deployment](Privacy.md) for the current implementation and verified evidence.
+
 ## 1. Module Specifications
 
 ### 1.1 `feature_extraction.py` — Feature Engineering Engine

@@ -2,21 +2,21 @@
   "manifest_version": 3,
   "name": "Phishing URL Detector",
   "version": "1.0",
+  "minimum_chrome_version": "103",
   "permissions": [
     "activeTab",
-    "tabs",
     "storage",
     "scripting"
   ],
   "host_permissions": [
-    "https://omd1809-phishing-detector-api.hf.space/*",
-    "<all_urls>"
+    "https://omd1809-phishing-detector-api.hf.space/*"
+  ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
   ],
   "background": {
-    "service_worker": "background.js",
-    "scripts": [
-      "background.js"
-    ]
+    "service_worker": "background.js"
   },
   "action": {
     "default_popup": "popup.html",

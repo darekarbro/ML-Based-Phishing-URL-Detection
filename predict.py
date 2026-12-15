@@ -1,52 +1,47 @@
 import argparse
+import sys
+
 import requests
 
 API_URL = "http://127.0.0.1:8000/predict"
 
+
 def main():
-    parser = argparse.ArgumentParser(description="Phishing URL Prediction CLI")
-    parser.add_argument("url", type=str, help="The URL to test")
-    parser.add_argument("--mode", type=str, choices=["fast", "detailed"], default="fast", 
-                        help="Inference mode: 'fast' (default) or 'detailed'")
-    
+    parser = argparse.ArgumentParser(description="Get an advisory phishing URL score.")
+    parser.add_argument("url", help="The URL to test")
+    parser.add_argument("--mode", choices=["fast", "detailed"], default="fast")
     args = parser.parse_args()
-    
-    payload = {
-        "url": args.url,
-        "mode": args.mode
-    }
-    
+
     try:
-        response = requests.post(API_URL, json=payload)
+        response = requests.post(API_URL, json={"url": args.url, "mode": args.mode}, timeout=20)
         response.raise_for_status()
-        
         data = response.json()
-        
-        print("\n" + "="*50)
-        print("🔍 Phishing URL Detection Result")
-        print("="*50)
-        print(f"URL tested : {args.url}")
-        print(f"Mode       : {args.mode}")
-        print("-" * 50)
-        print(f"Score      : {data['probability']}% chance of being a phishing URL")
-        print(f"Suggestion : {data['message']}")
-        
-        if args.mode == "detailed" and 'features' in data:
-            print("\n📋 Extracted Features:")
-            print("-" * 50)
-            for feature, value in data['features'].items():
-                print(f"  - {feature:<20}: {value}")
-        
-        print("="*50 + "\n")
-        
-    except requests.exceptions.ConnectionError:
-        print("\n❌ Error: Cannot connect to the API. Make sure the API is running with 'uvicorn API:app --reload'")
-    except requests.exceptions.HTTPError as err:
-        print(f"\n❌ API Error: {err}")
+        score = data["probability"]
+        message = data["message"]
+    except requests.HTTPError as error:
+        print(f"Prediction failed (HTTP {error.response.status_code}).", file=sys.stderr)
         try:
-            print(f"Details: {response.json()['detail']}")
-        except:
-            pass
-            
+            detail = error.response.json().get("detail")
+        except (ValueError, AttributeError):
+            detail = None
+        if isinstance(detail, str):
+            print(detail, file=sys.stderr)
+        return 1
+    except requests.RequestException:
+        print("Could not reach the prediction API. Check that uvicorn API:app is running.", file=sys.stderr)
+        return 1
+    except (KeyError, TypeError, ValueError):
+        print("The prediction API returned an invalid response.", file=sys.stderr)
+        return 1
+
+    print(f"Mode         {args.mode}")
+    print(f"Model score  {score}%")
+    print(message)
+    if args.mode == "detailed":
+        for feature, value in (data.get("features") or {}).items():
+            print(f"  {feature:<20} {value}")
+    return 0
+
+
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

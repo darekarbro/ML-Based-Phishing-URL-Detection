@@ -79,7 +79,7 @@ export default function App() {
             animate={{ y: 0, opacity: 1 }}
             transition={{ delay: 0.2, duration: 0.5 }}
           >
-            Enterprise-grade machine learning to identify malicious links and zero-day threats in real-time.
+            Get an advisory phishing score based on the URL. Scans send the entered URL to the prediction API.
           </motion.p>
         </header>
 
