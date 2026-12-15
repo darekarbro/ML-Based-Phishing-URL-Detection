@@ -5,6 +5,7 @@
 [**Open the live web app**](https://ml-based-phishing-url-detection.vercel.app/) · [**Install the official Firefox add-on**](https://addons.mozilla.org/addon/phishing-url-detector/)
 
 [![GPL-2.0](https://img.shields.io/badge/license-GPL--2.0-blue)](LICENSE)
+[![Source-only prerelease v1.0.0-rc.1](https://img.shields.io/badge/Source--only%20prerelease-v1.0.0--rc.1-blue)](https://github.com/darekarbro/ML-Based-Phishing-URL-Detection/releases/tag/v1.0.0-rc.1)
 [![CI](https://github.com/darekarbro/ML-Based-Phishing-URL-Detection/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/darekarbro/ML-Based-Phishing-URL-Detection/actions/workflows/ci.yml)
 [![Python 3.13](https://img.shields.io/badge/Python-3.13-3776ab)](requirements.txt)
 [![GitHub stars](https://img.shields.io/github/stars/darekarbro/ML-Based-Phishing-URL-Detection)](https://github.com/darekarbro/ML-Based-Phishing-URL-Detection)
