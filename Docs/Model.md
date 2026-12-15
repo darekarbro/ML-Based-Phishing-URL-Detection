@@ -2,7 +2,7 @@
 
 ## Corpus and labels
 
-The tracked `urldata.csv` contains 450,176 populated, distinct URL strings. The `label` and `result` columns agree on 345,738 benign rows (0) and 104,438 malicious rows (1). The unnamed first column is a row index. Some corpus entries represent real suspicious destinations. Treat them as inert text in examples and experiments.
+The historical `urldata.csv` used in the audit contained 450,176 populated, distinct URL strings. The `label` and `result` columns agreed on 345,738 benign rows (0) and 104,438 malicious rows (1). The unnamed first column was a row index. The file is excluded from the source-only snapshot. Treat URLs in any research corpus as inert text.
 
 Reference checkout SHA-256 for the raw CSV is `e40f2383fb3542b168087b96e43096de196e14ab049c49092771a31c244f3133`. Git line-ending conversion can change the working-copy hash.
 
@@ -14,7 +14,7 @@ The [notebook](../Training_Pipeline.ipynb) reads `result` when present, extracts
 
 ## Reevaluate the shipped artifacts
 
-Install the backend requirements and obtain the exact model artifacts and an authorized local copy of the corpus. The source release archives omit both. The command below rebuilds features for the deterministic holdout, uses the shipped scaler and classifier, and prints aggregate results.
+If you already hold authorized copies of the exact model and scaler, place them at `models/best_model.pkl` and `models/scaler.pkl`. Install the backend requirements and point the evaluator to an authorized local copy of the corpus. The command rebuilds features for the deterministic holdout and prints aggregate results.
 
 ```sh
 python -m scripts.evaluate_shipped_model --dataset /path/to/local/urldata.csv
@@ -45,11 +45,11 @@ python -m pip install -r requirements.txt notebook
 python -m notebook Training_Pipeline.ipynb
 ```
 
-Use a fresh workspace without a derived `urldata_extracted.csv` so cached features cannot silently outlive a corpus or extractor change. Run the cells in order. The final cell overwrites both pickles in that checkout. Record the input and output checksums, dependency versions, data split, and threshold.
+Use a fresh workspace without a derived `urldata_extracted.csv` so cached features cannot silently outlive a corpus or extractor change. Supply an authorized CSV at `urldata.csv` with `url` and `result` columns (`0` for benign, `1` for malicious), or edit the input path in the notebook. Run the cells in order. The final cell writes both pickles in that checkout. Record the input and output checksums, dependency versions, data split, and threshold.
 
-The API and evaluation script verify the shipped artifact hashes on startup. For an intentional replacement built from trusted inputs, calculate the new SHA-256 digests with `Get-FileHash models/*.pkl` in PowerShell or `sha256sum models/*.pkl` on Linux. Review the training run and update `ARTIFACT_SHA256` in [API.py](../API.py) with the lowercase digests in the same change as the two LFS files. A mismatch during normal installation should be investigated with `git lfs pull` and a check against the reviewed commit.
+The API and evaluation script verify artifact hashes on startup. For an intentional local replacement built from trusted inputs, calculate the new SHA-256 digests with `Get-FileHash models/*.pkl` in PowerShell or `sha256sum models/*.pkl` on Linux. Review the training run and update `ARTIFACT_SHA256` in your local [API.py](../API.py) with the lowercase digests. A mismatch with the historical hashes means the files differ from the evaluated artifacts.
 
-Before releasing new artifacts, evaluate on a separate domain-grouped or time-separated corpus and rerun API regression tests. Review the reference score for the synthetic example in [the API tests](../tests/test_api.py) when the model changes. The [roadmap](../ROADMAP.md) tracks this evaluation work.
+Before releasing new artifacts, evaluate on a separate domain-grouped or time-separated corpus and rerun API regression tests. The [roadmap](../ROADMAP.md) tracks this evaluation work.
 
 ## Licensing and provenance
 

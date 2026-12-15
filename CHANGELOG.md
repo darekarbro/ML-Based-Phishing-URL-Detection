@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-### v1.0.0-rc.1 candidate
+## v1.0.0-rc.1
 
-The GitHub prerelease remains in preparation. See the [release guide](Docs/Release.md) for the publication criteria.
+The first prerelease is source-only. The tagged snapshot excludes the historical data, pretrained models and packaged browser extensions. Local prediction requires authorized model files. See the [release guide](Docs/Release.md) and [installation guide](Docs/Install-Upgrade.md).
 
 ### Added
 
@@ -22,7 +22,7 @@ The GitHub prerelease remains in preparation. See the [release guide](Docs/Relea
 - Extension caches match the exact URL within the current tab, and errors can be retried.
 - Model loading verifies the expected SHA-256 digests before deserialization. See [replacement instructions](Docs/Model.md#retraining) for intentionally retrained models.
 - The Firefox source declares browsing activity for URL transmission. The published build is unchanged.
-- Generated source archives exclude the dataset, Joblib artifacts and historical extension ZIPs. The evaluator accepts an explicitly supplied local corpus.
+- The release snapshot and generated archives exclude the dataset, Joblib artifacts and historical extension ZIPs. The evaluator accepts an explicitly supplied local corpus. CI trains a small synthetic model for API tests.
 
 ### Fixed
 

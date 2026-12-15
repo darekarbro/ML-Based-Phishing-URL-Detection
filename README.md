@@ -15,7 +15,7 @@ PhishGuard scores links for phishing risk using measurable properties of the URL
 - **Web dashboard** for quick scoring or inspection of the 20 input features.
 - **REST API and CLI** for local development, scripted checks, and teaching examples.
 - **Firefox and Chrome extension source** with toolbar scans and optional automatic warnings on loaded pages. Mozilla hosts the official Firefox add-on. Chrome installation uses the unpacked source.
-- **Training and evaluation** with a Jupyter notebook, shipped Random Forest and scaler in Git LFS, and a script to reevaluate the artifacts.
+- **Training and evaluation** with a Jupyter notebook, a model card, and an evaluation script for authorized local inputs.
 
 The score is advisory. Legitimate URLs can score high, phishing URLs can score low, and the model can miss threats contained in page content. Use synthetic URLs with the hosted dashboard and extensions. The public API source writes submitted URLs to a CSV, and hosted retention has yet to be verified. [Privacy and deployment](Docs/Privacy.md)
 
@@ -52,13 +52,11 @@ This is a historical, row-level split used during model selection. Future URLs a
 
 ## Local development
 
-Use **Python 3.13**, **Node.js 24 LTS**, **npm**, and **Git LFS**. Install Git LFS before cloning. If the model files are small text pointers after checkout, run `git lfs pull` from the repository root.
+Use **Python 3.13**, **Node.js 24 LTS**, and **npm**. The [source-only prerelease](https://github.com/darekarbro/ML-Based-Phishing-URL-Detection/releases/tag/v1.0.0-rc.1) includes the application and training code. Local inference requires trusted model files under `models/`. Use copies you are authorized to use or [train on authorized data](Docs/Model.md#retraining).
 
 ```sh
-git lfs install
 git clone https://github.com/darekarbro/ML-Based-Phishing-URL-Detection.git
 cd ML-Based-Phishing-URL-Detection
-git lfs pull
 python -m venv .venv
 ```
 
@@ -81,7 +79,7 @@ Open [http://localhost:5173](http://localhost:5173). Dev builds default to the l
 
 ## API and CLI
 
-Open [local Swagger UI](http://127.0.0.1:8000/docs) with the API running. Use `GET /health` to check model readiness and `POST /predict` for scores. For a shell-independent request, start with the [CLI](predict.py).
+Open [local Swagger UI](http://127.0.0.1:8000/docs) with the API running. Use `GET /health` to check model readiness and `POST /predict` for scores. A clean source checkout returns HTTP 503 for readiness and valid predictions until verified model files are installed. For a shell-independent request, start with the [CLI](predict.py).
 
 ```sh
 python predict.py https://example.com
@@ -118,7 +116,7 @@ The [original Random Forest evaluation graphic](Imgs/confusion_matrix_Random_For
 | --- | --- |
 | [API.py](API.py) · [predict.py](predict.py) | FastAPI service and local CLI |
 | [feature_extraction.py](feature_extraction.py) · [evaluate.py](evaluate.py) | Shared lexical features and notebook evaluation helpers |
-| [Training_Pipeline.ipynb](Training_Pipeline.ipynb) · [models/](models/) | Training notebook and Git LFS inference artifacts |
+| [Training_Pipeline.ipynb](Training_Pipeline.ipynb) · [Docs/Model.md](Docs/Model.md) | Training notebook and instructions for local model inputs |
 | [frontend/](frontend/) | React dashboard |
 | [firefox-extension/](firefox-extension/) · [phishing-extension/](phishing-extension/) | Firefox and Chrome extension source |
 | [Docs/](Docs/) · [tests/](tests/) | Architecture, model and privacy notes, release guide, and regression tests |
@@ -131,4 +129,4 @@ The GitHub maintainer is [@darekarbro](https://github.com/darekarbro). See [the 
 
 ## License and acknowledgements
 
-The repository contains the [GNU General Public License v2.0](LICENSE). The published Firefox listing declares MPL-2.0. The likely source of the research corpus is Siddharth Kumar's [Malicious And Benign URLs](https://www.kaggle.com/datasets/siddharthkumar25/malicious-and-benign-urls), whose public metadata lists its license as unknown. The release archive policy excludes the corpus, model binaries and historical browser packages. See [Licensing and provenance](Docs/Model.md#licensing-and-provenance) before redistributing these files. Thanks to the maintainers of scikit-learn, the Public Suffix List, FastAPI, React, and the other upstream dependencies.
+The repository contains the [GNU General Public License v2.0](LICENSE). The published Firefox listing declares MPL-2.0. The likely source of the research corpus is Siddharth Kumar's [Malicious And Benign URLs](https://www.kaggle.com/datasets/siddharthkumar25/malicious-and-benign-urls), whose public metadata lists its license as unknown. The source-only release excludes the corpus, model binaries and browser packages from its snapshot and assets. See [Licensing and provenance](Docs/Model.md#licensing-and-provenance) before redistributing these files. Thanks to the maintainers of scikit-learn, the Public Suffix List, FastAPI, React, and the other upstream dependencies.
